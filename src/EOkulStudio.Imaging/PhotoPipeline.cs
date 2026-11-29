@@ -24,7 +24,7 @@ public interface IPipelineInspector
 /// Bir fotoğrafı sırayla işler: açma ve yön düzeltme, yüz bulma, arka plan maskesi, maske inceltme, renk arındırma
 /// ve beyaza oturtma, eğimi düzelterek kırpma, küçültme ve JPEG.
 /// </summary>
-public sealed class PhotoPipeline : IPhotoPipeline, IDisposable
+public sealed class PhotoPipeline : IPhotoStudio, IDisposable
 {
     /// <summary>Karşılaştırma görsellerinin hedef boyuta oranı.</summary>
     private const int InspectionScale = 3;
@@ -94,41 +94,109 @@ public sealed class PhotoPipeline : IPhotoPipeline, IDisposable
             if (found.Face is not { } face) return PipelineResult.Failed(found.Problem ?? IssueCode.NoFace);
 
             Enter(PipelineStage.RemovingBackground);
-            var rules = options.Crop.Normalized();
-            var provisional = CropPlanner.Plan(face, null, image.Width, image.Height, rules);
-            var matte = FindMatte(image, face, provisional.Crop, cancellationToken);
-            if (matte is null)
-                return new PipelineResult(null, [IssueCode.BackgroundFailed], provisional.Crop);
-
-            try
+            var (matte, plan) = PlanFace(image, face, options.Crop.Normalized(), cancellationToken);
+            using (matte)
             {
-                var plan = CropPlanner.Plan(face, matte.HeadTop, image.Width, image.Height, rules);
-
-                // Ölçülen saç tepesiyle kırpma bölgenin dışına taştıysa maske geniş bölgede yeniden çıkarılır.
-                var needed = RoiPlanner.CropBounds(plan.Crop, image.Width, image.Height);
-                if (!matte.Region.Contains(needed))
-                {
-                    var again = Matting.Compute(_matting, image, face, matte.Region.Union(needed),
-                        RoiPlanner.WorkingScale(plan.Crop.Height), cancellationToken);
-                    if (again is not null)
-                    {
-                        matte.Dispose();
-                        matte = again;
-                        plan = CropPlanner.Plan(face, matte.HeadTop, image.Width, image.Height, rules);
-                    }
-                }
+                if (matte is null)
+                    return new PipelineResult(null, [IssueCode.BackgroundFailed], plan.Crop);
 
                 Enter(PipelineStage.Rendering);
                 return Render(image, sourceName, face, matte, plan, options, cancellationToken);
             }
-            finally
-            {
-                matte.Dispose();
-            }
         }
     }
 
-    private Matte? FindMatte(Mat image, FaceData face, RotatedCrop crop, CancellationToken cancellationToken)
+    public IEditSession Open(byte[] source, PipelineOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        Mat image;
+        try
+        {
+            image = ImageDecoder.Decode(source);
+        }
+        catch (OpenCVException ex)
+        {
+            throw new InvalidDataException("Görüntü okunamadı.", ex);
+        }
+
+        try
+        {
+            return new EditSession(this, _faces, image, options);
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
+    public PixelImage? Thumbnail(byte[] image, int maxSide)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSide);
+        try
+        {
+            using var decoded = ImageDecoder.Decode(image, maxSide);
+            return Pixels(decoded, maxSide);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or OpenCVException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Ekran için görüntü: uzun kenar en çok <paramref name="maxSide"/> (büyütülmez).</summary>
+    internal static PixelImage Pixels(Mat image, int maxSide)
+    {
+        var shrink = (double)maxSide / Math.Max(image.Width, image.Height);
+        if (shrink >= 1) return new PixelImage(image.Width, image.Height, Renderer.Bytes(image));
+
+        using var small = new Mat();
+        var size = new Size(
+            Math.Max(1, (int)Math.Round(image.Width * shrink)),
+            Math.Max(1, (int)Math.Round(image.Height * shrink)));
+        Cv2.Resize(image, small, size, 0, 0, InterpolationFlags.Area);
+        return new PixelImage(small.Width, small.Height, Renderer.Bytes(small));
+    }
+
+    /// <summary>Bir yüz için programın kendi kırpması ve o kırpmanın maskesi.</summary>
+    /// <returns>Arka plan ayrılamadıysa maske null, kırpma geçicidir.</returns>
+    internal (Matte? Matte, CropPlan Plan) PlanFace(
+        Mat image, FaceData face, CropRules rules, CancellationToken cancellationToken)
+    {
+        var provisional = CropPlanner.Plan(face, null, image.Width, image.Height, rules);
+        var matte = FindMatte(image, face, provisional.Crop, cancellationToken);
+        if (matte is null) return (null, provisional);
+
+        try
+        {
+            var plan = CropPlanner.Plan(face, matte.HeadTop, image.Width, image.Height, rules);
+
+            // Ölçülen saç tepesiyle kırpma bölgenin dışına taştıysa maske geniş bölgede yeniden çıkarılır.
+            var needed = RoiPlanner.CropBounds(plan.Crop, image.Width, image.Height);
+            if (!matte.Region.Contains(needed))
+            {
+                var again = Matting.Compute(_matting, image, face, matte.Region.Union(needed),
+                    RoiPlanner.WorkingScale(plan.Crop.Height), cancellationToken);
+                if (again is not null)
+                {
+                    matte.Dispose();
+                    matte = again;
+                    plan = CropPlanner.Plan(face, matte.HeadTop, image.Width, image.Height, rules);
+                }
+            }
+            return (matte, plan);
+        }
+        catch
+        {
+            matte.Dispose();
+            throw;
+        }
+    }
+
+    internal Matte? FindMatte(Mat image, FaceData face, RotatedCrop crop, CancellationToken cancellationToken)
     {
         var scale = RoiPlanner.WorkingScale(crop.Height);
         foreach (var wide in (bool[])[false, true])
@@ -140,7 +208,7 @@ public sealed class PhotoPipeline : IPhotoPipeline, IDisposable
         return null;
     }
 
-    private PipelineResult Render(
+    internal PipelineResult Render(
         Mat image, string sourceName, FaceData face, Matte matte, CropPlan plan, PipelineOptions options,
         CancellationToken cancellationToken)
     {

@@ -22,23 +22,34 @@ public sealed class FaceAnalyzer(FaceDetector detector)
 
     public FaceResult Find(Mat image, CancellationToken cancellationToken = default)
     {
+        var faces = Locate(image);
+        if (faces.Count == 0) return new FaceResult(null, IssueCode.NoFace);
+        if (faces.Count > 1) return new FaceResult(null, IssueCode.MultipleFaces);
+
+        return new FaceResult(Measure(image, faces[0], cancellationToken), null);
+    }
+
+    /// <summary>Sayılan yüzler, soldan sağa. Eğim ölçümü yapılmaz.</summary>
+    public IReadOnlyList<DetectedFace> Locate(Mat image)
+    {
         ArgumentNullException.ThrowIfNull(image);
         var faces = Search(image, 640);
         // Çok yakın çekimde yüz büyük girişte kaçabilir.
         if (faces.Count == 0) faces = Search(image, 320);
-        if (faces.Count == 0) return new FaceResult(null, IssueCode.NoFace);
+        if (faces.Count == 0) return faces;
 
         var widest = faces.Max(f => f.Box.Width);
-        var relevant = faces.Where(f => f.Box.Width >= IgnoreSmallerThan * widest).ToList();
-        if (relevant.Count > 1) return new FaceResult(null, IssueCode.MultipleFaces);
-
-        return new FaceResult(Measure(image, relevant[0], cancellationToken), null);
+        return faces
+            .Where(f => f.Box.Width >= IgnoreSmallerThan * widest)
+            .OrderBy(f => f.Box.Center.X)
+            .ToList();
     }
 
     private List<DetectedFace> Search(Mat image, int size) =>
         detector.Detect(image, size).Where(f => f.Score >= AcceptScore).ToList();
 
-    private FaceData Measure(Mat image, DetectedFace face, CancellationToken cancellationToken)
+    /// <summary>Bulunan yüzün eğimini ölçer; kutu ve noktaları dikleştirilmiş örnekten yeniden alır.</summary>
+    public FaceData Measure(Mat image, DetectedFace face, CancellationToken cancellationToken = default)
     {
         var center = face.Box.Center;
         var side = Math.Max(face.Box.Width, face.Box.Height);

@@ -6,8 +6,11 @@ namespace EOkulStudio.Imaging;
 /// <summary>Dosya içeriğini yönü düzeltilmiş, 8 bit, 3 kanallı (BGR) görüntüye çevirir.</summary>
 public static class ImageDecoder
 {
+    /// <param name="minSide">
+    /// Verilirse büyük JPEG, uzun kenarı bundan küçük olmayacak şekilde küçültülerek (daha hızlı) açılabilir.
+    /// </param>
     /// <exception cref="InvalidDataException">İçerik okunabilen bir görüntü değil.</exception>
-    public static Mat Decode(byte[] content)
+    public static Mat Decode(byte[] content, int? minSide = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (content.Length == 0) throw new InvalidDataException("Dosya boş.");
@@ -15,6 +18,14 @@ public static class ImageDecoder
         var jpeg = content.Length > 2 && content[0] == 0xFF && content[1] == 0xD8;
         // JPEG'de yön elle uygulanır; diğerleri saydamlık korunarak açılır.
         var flags = jpeg ? ImreadModes.Color | ImreadModes.IgnoreOrientation : ImreadModes.Unchanged;
+
+        if (jpeg && minSide is { } wanted && JpegFile.ReadSize(content) is { } size)
+        {
+            var longest = Math.Max(size.Width, size.Height);
+            if (longest / 8 >= wanted) flags = ImreadModes.ReducedColor8 | ImreadModes.IgnoreOrientation;
+            else if (longest / 4 >= wanted) flags = ImreadModes.ReducedColor4 | ImreadModes.IgnoreOrientation;
+            else if (longest / 2 >= wanted) flags = ImreadModes.ReducedColor2 | ImreadModes.IgnoreOrientation;
+        }
 
         using var raw = Cv2.ImDecode(content, flags);
         if (raw.Empty() || raw.Width < 1 || raw.Height < 1)
