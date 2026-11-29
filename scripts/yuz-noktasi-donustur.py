@@ -9,7 +9,9 @@ girdilerde TensorFlow Lite ile karşılaştırılır.
 """
 import argparse
 import hashlib
+import heapq
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -44,15 +46,59 @@ def download() -> bytes:
         return archive.read(MEMBER)
 
 
+def ordered_nodes(graph) -> list:
+    """Düğümleri, tf2onnx'in yazdığı sıradan bağımsız olarak yaptıkları hesaba göre sıralar (bağımlılık korunur)."""
+    from onnx import numpy_helper
+
+    keys = {value.name: f"giriş:{value.name}" for value in graph.input}
+    for tensor in graph.initializer:
+        keys[tensor.name] = sha256(
+            f"{tensor.data_type}{list(tensor.dims)}".encode() + numpy_helper.to_array(tensor).tobytes())
+    producer = {name: index for index, node in enumerate(graph.node) for name in node.output}
+    waiting = [{producer[name] for name in node.input if name in producer} for node in graph.node]
+    consumers = [[] for _ in graph.node]
+    for index, needed in enumerate(waiting):
+        for other in needed:
+            consumers[other].append(index)
+    outputs = {value.name: f"çıkış:{value.name}" for value in graph.output}
+
+    def node_key(index: int) -> str:
+        node = graph.node[index]
+        attributes = b"".join(a.SerializeToString(deterministic=True) for a in sorted(node.attribute, key=lambda a: a.name))
+        text = "|".join([node.domain, node.op_type, *(keys.get(name, "") for name in node.input),
+                         *(outputs.get(name, "") for name in node.output)])
+        key = sha256(text.encode() + attributes)
+        for position, name in enumerate(node.output):
+            keys[name] = f"{key}:{position}"
+        return key
+
+    ready = [(node_key(index), index) for index, needed in enumerate(waiting) if not needed]
+    heapq.heapify(ready)
+    result = []
+    while ready:
+        _, index = heapq.heappop(ready)
+        result.append(graph.node[index])
+        for other in consumers[index]:
+            waiting[other].discard(index)
+            if not waiting[other]:
+                heapq.heappush(ready, (node_key(other), other))
+    if len(result) != len(graph.node):
+        sys.exit("HATA: grafik sıralanamadı")
+    return result
+
+
 def canonicalize(path: Path) -> None:
-    """tf2onnx bazı adlara her çalıştırmada farklı sıra numarası verir; özet sabit kalsın diye adlar
-    grafikteki sıraya göre yeniden verilir."""
+    """tf2onnx adlara ve düğüm sırasına her çalıştırmada farklı biçim verebilir; özet sabit kalsın diye
+    düğümler yeniden sıralanır ve adlar bu sıraya göre verilir."""
     import onnx
 
     model = onnx.load(str(path))
     graph = model.graph
     if any(node.attribute and any(a.HasField("g") or a.graphs for a in node.attribute) for node in graph.node):
         sys.exit("HATA: alt grafik içeren model beklenmiyordu")
+    nodes = ordered_nodes(graph)
+    del graph.node[:]
+    graph.node.extend(nodes)
     names = {value.name: value.name for value in [*graph.input, *graph.output]}
 
     def renamed(name: str) -> str:
@@ -65,6 +111,9 @@ def canonicalize(path: Path) -> None:
     for index, node in enumerate(graph.node):
         node.name = f"n{index}"
         node.doc_string = ""
+        attributes = sorted(node.attribute, key=lambda a: a.name)
+        del node.attribute[:]
+        node.attribute.extend(attributes)
         node.input[:] = [renamed(name) for name in node.input]
         node.output[:] = [renamed(name) for name in node.output]
     # Kullanılmayan sabitler atılır; kalanlar yeni numaralarına göre sıralanır.
@@ -82,6 +131,12 @@ def canonicalize(path: Path) -> None:
     graph.doc_string = model.doc_string = ""
     onnx.checker.check_model(model)
     path.write_bytes(model.SerializeToString(deterministic=True))
+    structure = "\n".join(f"{n.op_type} {list(n.input)} {list(n.output)}" for n in graph.node)
+    constants_digest = hashlib.sha256()
+    for tensor in graph.initializer:
+        constants_digest.update(tensor.SerializeToString(deterministic=True))
+    print(f"yapı özeti: {sha256(structure.encode())[:16]} ({len(graph.node)} düğüm); "
+          f"sabit özeti: {constants_digest.hexdigest()[:16]} ({len(graph.initializer)} sabit)")
 
 
 def compare(tflite: Path, onnx_path: Path) -> None:
@@ -138,7 +193,7 @@ def main() -> None:
         subprocess.run(
             [sys.executable, "-m", "tf2onnx.convert", "--tflite", MEMBER, "--output", str(output),
              "--opset", str(OPSET)],
-            cwd=folder, check=True)
+            cwd=folder, check=True, env={**os.environ, "PYTHONHASHSEED": "0"})
         canonicalize(output)
         compare(source, output)
     data = output.read_bytes()
