@@ -41,6 +41,9 @@ public sealed class PipelineOutputTests(PipelineFixture fixture) : IClassFixture
             File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "samples", "ornek-cikti.jpg")));
         var difference = TestImages.MeanDifference(actual, expected);
         TestContext.Current.TestOutputHelper?.WriteLine($"başvurudan ortalama fark: {difference:0.000}");
+        // Başvuru yenilenecekse yeni çıktı günlükten alınabilir (örnek kamu malıdır).
+        if (difference >= 1.5)
+            TestContext.Current.TestOutputHelper?.WriteLine("yeni çıktı: " + Convert.ToBase64String(result.Jpeg!));
         difference.Should().BeLessThan(1.5);
     }
 
