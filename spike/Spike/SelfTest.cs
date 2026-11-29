@@ -226,6 +226,8 @@ public static class SelfTest
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(modelDir, "models.json")));
         foreach (var item in manifest.RootElement.EnumerateArray())
         {
+            // İndirme adresi olmayan modeller sonraki aşamalarda derlemede üretilir; deneme programı kullanmaz.
+            if (!item.TryGetProperty("url", out _)) continue;
             var name = item.GetProperty("file").GetString()!;
             var bytes = File.ReadAllBytes(Path.Combine(modelDir, name));
             var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));

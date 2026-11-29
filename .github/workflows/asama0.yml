@@ -22,7 +22,7 @@ jobs:
 
       - name: Modelleri indir ve doğrula
         shell: pwsh
-        run: ./scripts/indir-modeller.ps1
+        run: ./scripts/indir-modeller.ps1 -YalnizIndirilebilir
 
       - name: Visual C++ dosyalarını hazırla
         shell: pwsh
