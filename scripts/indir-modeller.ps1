@@ -5,6 +5,9 @@ $items = Get-Content (Join-Path $dir 'models.json') -Raw -Encoding utf8 | Conver
 foreach ($m in $items) {
     $path = Join-Path $dir $m.file
     if (-not (Test-Path $path)) {
+        if (-not $m.url) {
+            throw "Eksik: models\$($m.file). Uretmek icin: python scripts\yuz-noktasi-donustur.py models\$($m.file) (Python 3.12; paketler scripts\yuz-noktasi-gereksinimler.txt)"
+        }
         Write-Host "Indiriliyor: $($m.file)"
         Invoke-WebRequest -Uri $m.url -OutFile "$path.tmp" -MaximumRetryCount 3 -RetryIntervalSec 5
         Move-Item "$path.tmp" $path -Force

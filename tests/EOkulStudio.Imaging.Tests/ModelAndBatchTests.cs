@@ -21,6 +21,7 @@ public sealed class ModelStoreTests : IDisposable
 
         store.Load(ModelStore.MattingFile).Id.Should().Be("modnet_photographic:5069a5e3");
         store.Load(ModelStore.FaceFile).Id.Should().Be("face_detection_yunet_2023mar:8f2383e4");
+        store.Load(ModelStore.LandmarkFile).Id.Should().StartWith("face_landmarks_v2:");
     }
 
     [Fact]

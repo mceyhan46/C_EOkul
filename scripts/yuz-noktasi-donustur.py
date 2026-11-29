@@ -21,8 +21,7 @@ import numpy as np
 
 URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/"
        "float16/1/face_landmarker.task")
-# Boşsa özet yalnız yazdırılır (ilk indirme).
-TASK_SHA256 = ""
+TASK_SHA256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
 MEMBER = "face_landmarks_detector.tflite"
 OPSET = 17
 # Nokta çıktıları örnek karenin pikselidir (0..256).
@@ -38,7 +37,7 @@ def download() -> bytes:
         task = response.read()
     actual = sha256(task)
     print(f"kaynak: {URL}\nkaynak sha256: {actual} ({len(task)} bayt)")
-    if TASK_SHA256 and actual != TASK_SHA256:
+    if actual != TASK_SHA256:
         sys.exit(f"HATA: kaynak dosyanın özeti beklenen değil: {TASK_SHA256}")
     with zipfile.ZipFile(io.BytesIO(task)) as archive:
         print("paket içeriği:", ", ".join(archive.namelist()))

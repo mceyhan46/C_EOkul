@@ -13,6 +13,7 @@ public sealed class ModelStore(string directory)
     public const string ListFile = "models.json";
     public const string MattingFile = "modnet_photographic.onnx";
     public const string FaceFile = "face_detection_yunet_2023mar.onnx";
+    public const string LandmarkFile = "face_landmarks_v2.onnx";
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 

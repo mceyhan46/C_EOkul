@@ -35,6 +35,7 @@ jobs:
           retention-days: 14
 
   windows:
+    needs: yuz-noktasi
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -43,6 +44,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: yuz-noktasi-modeli
+          path: models
 
       - name: Modelleri indir ve doğrula
         shell: pwsh

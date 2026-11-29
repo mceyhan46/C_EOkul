@@ -36,11 +36,15 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     private readonly FaceAnalyzer _faces;
     private readonly IMattingModel _matting;
     private readonly IPipelineInspector? _inspector;
+    private readonly FaceLandmarker? _landmarks;
 
-    public PhotoPipeline(FaceDetector detector, IMattingModel matting, string modelId, IPipelineInspector? inspector = null)
+    public PhotoPipeline(
+        FaceDetector detector, IMattingModel matting, string modelId, IPipelineInspector? inspector = null,
+        FaceLandmarker? landmarks = null)
     {
         _detector = detector;
-        _faces = new FaceAnalyzer(detector);
+        _landmarks = landmarks;
+        _faces = new FaceAnalyzer(detector, landmarks);
         _matting = matting;
         _inspector = inspector;
         ModelId = modelId;
@@ -56,8 +60,10 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         var store = ModelStore.InDirectory(baseDirectory);
         var face = store.Load(ModelStore.FaceFile);
         var matting = new ModnetModel(store.Load(ModelStore.MattingFile), modelThreads);
+        var landmarks = new FaceLandmarker(store.Load(ModelStore.LandmarkFile), modelThreads);
         Cv2.SetNumThreads(Math.Max(1, modelThreads));
-        return new PhotoPipeline(new FaceDetector(face.Path), matting, $"{matting.Id} {face.Id}", inspector);
+        return new PhotoPipeline(
+            new FaceDetector(face.Path), matting, $"{matting.Id} {face.Id} {landmarks.Id}", inspector, landmarks);
     }
 
     public PipelineResult Process(
@@ -296,5 +302,6 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     {
         _detector.Dispose();
         _matting.Dispose();
+        _landmarks?.Dispose();
     }
 }

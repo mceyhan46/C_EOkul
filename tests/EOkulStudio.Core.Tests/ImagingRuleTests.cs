@@ -83,6 +83,93 @@ public class RollEstimatorTests
     }
 }
 
+public class LandmarkRollTests
+{
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    [InlineData(-18)]
+    [InlineData(30)]
+    public void Repeats_until_the_remaining_angle_is_small(double trueRoll)
+    {
+        var estimate = LandmarkRoll.Estimate(
+            (_, angle) => (trueRoll - angle) * 0.8, TestContext.Current.CancellationToken);
+
+        estimate.Should().NotBeNull();
+        estimate!.Value.Should().BeApproximately(trueRoll, 0.5);
+    }
+
+    [Fact]
+    public void Unseen_face_gives_no_result()
+    {
+        LandmarkRoll.Estimate((_, _) => null, TestContext.Current.CancellationToken).Should().BeNull();
+    }
+
+    [Fact]
+    public void Scales_without_a_face_are_left_out()
+    {
+        var estimate = LandmarkRoll.Estimate(
+            (scale, angle) => scale > 1.45 ? 10 - angle : null, TestContext.Current.CancellationToken);
+
+        estimate.Should().Be(10);
+    }
+
+    [Fact]
+    public void Keeps_the_last_value_when_the_face_is_lost()
+    {
+        var estimate = LandmarkRoll.Estimate(
+            (_, angle) => angle == 0 ? 12.0 : null, TestContext.Current.CancellationToken);
+
+        estimate.Should().Be(12);
+    }
+
+    [Fact]
+    public void Landmark_roll_is_limited()
+    {
+        LandmarkRoll.Estimate((_, _) => 80, TestContext.Current.CancellationToken).Should().Be(RollEstimator.MaxRoll);
+    }
+
+    [Fact]
+    public void Landmark_estimate_can_be_cancelled()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        var act = () => LandmarkRoll.Estimate((_, _) => 0, source.Token);
+
+        act.Should().Throw<OperationCanceledException>();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(15)]
+    [InlineData(-30)]
+    public void Eye_line_is_read_from_the_eye_corners(double angle)
+    {
+        var values = new float[478 * 3];
+        void Put(int index, double x, double y)
+        {
+            var point = new PointD(x, y).RotateAround(new PointD(128, 128), angle);
+            values[3 * index] = (float)point.X;
+            values[3 * index + 1] = (float)point.Y;
+        }
+        Put(33, 70, 110);
+        Put(133, 100, 110);
+        Put(362, 156, 110);
+        Put(263, 186, 110);
+
+        LandmarkRoll.EyeLine(values).Should().BeApproximately(angle, 1e-3);
+    }
+
+    [Fact]
+    public void Too_few_landmarks_are_rejected()
+    {
+        var act = () => LandmarkRoll.EyeLine(new float[30]);
+
+        act.Should().Throw<ArgumentException>();
+    }
+}
+
 public class MatteAnalysisTests
 {
     private static float[] Mask(int width, int height, params (int X, int Y, int W, int H)[] boxes)
