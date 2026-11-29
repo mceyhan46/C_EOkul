@@ -15,7 +15,7 @@
   },
   {
     "file": "face_landmarks_v2.onnx",
-    "sha256": "e6a9da4269f135c31549cd57e8415bf67d475bcfe813e1a0c24bc39d0312d351",
+    "sha256": "050a905c2f4dfadc8bc6783eabe72dc342caaeba6ec3d3d39b3f2e926a26adc7",
     "license": "Apache-2.0",
     "source": "Google MediaPipe Face Landmarker resmi paketi (Face Mesh V2); scripts/yuz-noktasi-donustur.py ile ONNX'e cevrilir"
   }
