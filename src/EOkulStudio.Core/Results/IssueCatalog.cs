@@ -53,7 +53,7 @@ public static class IssueCatalog
         IssueCode.MultipleFaces => "Birden fazla yüz",
         IssueCode.OutputNotWritable => "Yazılamıyor",
         IssueCode.ProcessingError => "İşlem hatası",
-        IssueCode.BackgroundFailed => "Arka plan ayrılamadı",
+        IssueCode.BackgroundFailed => "Arka plan hatası",
         IssueCode.FolderUnreadable => "Klasör okunamadı",
         IssueCode.FaceTooSmall => "Yüz küçük",
         IssueCode.LowResolution => "Düşük çözünürlük",

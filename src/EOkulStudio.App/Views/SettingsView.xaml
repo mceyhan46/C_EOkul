@@ -28,7 +28,7 @@
                             <TextBlock Text="Çıktı zaten varsa" Margin="0,8,0,4" />
                             <RadioButton GroupName="Existing" Content="Atla (önerilen)" IsChecked="{Binding SkipExisting, Mode=TwoWay}" />
                             <RadioButton GroupName="Existing" Content="Üzerine yaz" IsChecked="{Binding OverwriteExisting, Mode=TwoWay}" />
-                            <RadioButton GroupName="Existing" Content="Yeni adla kaydet (ad_2.jpg)" IsChecked="{Binding SuffixExisting, Mode=TwoWay}" />
+                            <RadioButton GroupName="Existing" Content="Yeni adla kaydet (ad__2.jpg)" IsChecked="{Binding SuffixExisting, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12">

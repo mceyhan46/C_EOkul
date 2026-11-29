@@ -58,7 +58,7 @@
 
         <Grid Grid.Row="2" Margin="24,0,24,12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="4*" MinWidth="380" MaxWidth="548" />
+                <ColumnDefinition Width="4*" MinWidth="478" MaxWidth="548" />
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
@@ -197,7 +197,7 @@
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                     <Button Style="{StaticResource BarButton}" Content="Yeni İşlem" Command="{Binding NewCommand}"
                             ToolTip="Yeni İşlem (Esc)" />
-                    <Button Style="{StaticResource BarButton}" Content="E_Okul Klasörünü Aç" Command="{Binding OpenFolderCommand}"
+                    <Button Style="{StaticResource BarButton}" Content="E__Okul Klasörünü Aç" Command="{Binding OpenFolderCommand}"
                             ToolTip="Seçili fotoğrafın çıktı klasörünü açar" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

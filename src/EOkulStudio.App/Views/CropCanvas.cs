@@ -100,7 +100,7 @@ public sealed class CropCanvas : FrameworkElement
             var corners = crop.Corners().Select(c => ToScreen(c, map)).ToArray();
             var frame = Polygon(corners);
             drawing.DrawGeometry(Shade, null,
-                new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(bounds), frame));
+                new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(bounds, 8, 8), frame));
             drawing.DrawGeometry(null, FramePen, frame);
             DrawGuides(drawing, editor, crop, map);
             foreach (var corner in corners)

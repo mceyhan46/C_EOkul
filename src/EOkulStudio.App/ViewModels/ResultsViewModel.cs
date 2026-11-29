@@ -81,7 +81,8 @@ public sealed class ResultsViewModel : ObservableObject
             var where = _session.Inputs.Count == 1
                 ? _session.Inputs[0]
                 : $"{_session.Inputs[0]} ve {_session.Inputs.Count - 1} öğe daha";
-            return $"{where} · {_session.Total} fotoğraf · {RemainingTime.Elapsed(_session.Elapsed)}";
+            // Yer sığmazsa yol kısalır; sayı ve süre görünür kalır.
+            return $"{_session.Total} fotoğraf · {RemainingTime.Elapsed(_session.Elapsed)} · {where}";
         }
     }
 
