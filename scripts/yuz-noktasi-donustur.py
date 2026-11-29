@@ -127,11 +127,16 @@ def canonicalize(path: Path) -> None:
     del graph.initializer[:]
     graph.initializer.extend(constants)
     del graph.value_info[:]
+    # tf2onnx bilinmeyen yığın boyutuna her seferinde başka ad verir (ör. unk__2006); program tek örnek verir.
+    for value in [*graph.input, *graph.output]:
+        for dimension in value.type.tensor_type.shape.dim:
+            if dimension.HasField("dim_param"):
+                dimension.dim_value = 1
     graph.name = "face_landmarks"
     graph.doc_string = model.doc_string = ""
     onnx.checker.check_model(model)
     path.write_bytes(model.SerializeToString(deterministic=True))
-    structure = "\n".join(f"{n.op_type} {list(n.input)} {list(n.output)}" for n in graph.node)
+    structure = "\n".join(str(n) for n in graph.node)
     constants_digest = hashlib.sha256()
     for tensor in graph.initializer:
         constants_digest.update(tensor.SerializeToString(deterministic=True))
