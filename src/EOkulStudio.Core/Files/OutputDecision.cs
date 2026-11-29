@@ -30,12 +30,14 @@ public static class OutputDecision
     /// <param name="entry">Bu kaynağın önceki kaydı.</param>
     /// <param name="sourceSha256">Kaynağın şimdiki özeti.</param>
     /// <param name="resuming">Yarım kalan bir iş mi sürdürülüyor?</param>
+    /// <param name="keepManual">Elle düzeltilmiş çıktıların üzerine yazılmasın mı?</param>
     public static OutputAction Decide(
         bool outputExists,
         RecordEntry? entry,
         string sourceSha256,
         ExistingOutputPolicy policy,
-        bool resuming)
+        bool resuming,
+        bool keepManual = false)
     {
         if (!outputExists) return OutputAction.Write;
 
@@ -44,6 +46,8 @@ public static class OutputDecision
             var unchanged = string.Equals(written, sourceSha256, StringComparison.OrdinalIgnoreCase);
             if (!unchanged) return OutputAction.Write; // fotoğraf değişmiş: kendi eski çıktısı yenilenir
             if (resuming && entry.HasOutput) return OutputAction.SkipAlreadyProcessed;
+            if (keepManual && entry.ManuallyAdjusted && policy == ExistingOutputPolicy.Overwrite)
+                return OutputAction.SkipExisting;
         }
 
         return policy switch

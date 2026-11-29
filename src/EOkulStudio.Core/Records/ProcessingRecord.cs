@@ -17,6 +17,9 @@ public sealed record RecordEntry
     public IReadOnlyList<IssueCode> Issues { get; init; } = [];
     public RotatedCrop? Crop { get; init; }
     public bool ManuallyAdjusted { get; init; }
+
+    /// <summary>"Kontrol gerekli" sonucu kullanıcı görüp onayladı.</summary>
+    public bool Approved { get; init; }
     public string ModelId { get; init; } = string.Empty;
     public string SettingsVersion { get; init; } = string.Empty;
     public DateTimeOffset UpdatedAt { get; init; }

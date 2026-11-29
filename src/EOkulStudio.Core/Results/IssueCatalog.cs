@@ -18,6 +18,7 @@ public static class IssueCatalog
         IssueCode.OutputNotWritable => Blocking("Klasöre yazılamıyor.", "Fotoğrafları yazma izni olan bir klasöre kopyalayın."),
         IssueCode.ProcessingError => Blocking("Fotoğraf işlenirken hata oluştu.", "Tekrar deneyin; sürerse program günlüğünü gönderin."),
         IssueCode.BackgroundFailed => Blocking("Arka plan kişiden ayrılamadı.", "Yüzün ve omuzların net göründüğü bir fotoğraf kullanın."),
+        IssueCode.FolderUnreadable => Blocking("Klasör okunamadı.", "Klasöre erişim izninizi ve diski kontrol edin."),
 
         IssueCode.FaceTooSmall => Review("Yüz fotoğrafta çok küçük.", "Yakından çekilmiş bir fotoğraf kullanın."),
         IssueCode.LowResolution => Review("Fotoğrafın çözünürlüğü düşük; sonuç bulanık olabilir.", "Daha büyük bir fotoğraf kullanın."),
@@ -37,6 +38,7 @@ public static class IssueCatalog
         IssueCode.EyeLevel => Review("Göz hizası beklenen aralığın dışında.", "Çerçeveyi yukarı veya aşağı kaydırın."),
         IssueCode.EyeTilt => Review("Göz çizgisi eğik.", "Çerçeveyi döndürün."),
         IssueCode.FileSizeOutOfRange => Review("Dosya boyutu ayarlanan sınırların dışında.", "Ayarlardaki boyut sınırlarını kontrol edin."),
+        IssueCode.ExistingOutputKept => Review("E_Okul klasöründe bu adla bir dosya zaten vardı; üzerine yazılmadı.", "Dosyayı kontrol edin veya Tekrar Dene ile yeni çıktı üretin."),
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 

@@ -4,6 +4,7 @@ namespace EOkulStudio.Infrastructure;
 public sealed record AppPaths(string DataDirectory)
 {
     public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
+    public string JobFile => Path.Combine(DataDirectory, "job.json");
     public string LogDirectory => Path.Combine(DataDirectory, "logs");
 
     public static AppPaths Default() => new(Path.Combine(

@@ -12,11 +12,13 @@ namespace EOkulStudio.Infrastructure;
 
 /// <param name="Resuming">Yarım kalan bir iş sürdürülüyorsa, tamamlanmış fotoğraflar atlanır.</param>
 /// <param name="Parallelism">Aynı anda işlenen fotoğraf sayısı.</param>
+/// <param name="KeepManual">"Üzerine yaz" seçiliyken elle düzeltilmiş çıktılar korunur.</param>
 public sealed record BatchOptions(
     PipelineOptions Pipeline,
     ExistingOutputPolicy ExistingOutput,
     bool Resuming = false,
-    int Parallelism = 1);
+    int Parallelism = 1,
+    bool KeepManual = false);
 
 /// <param name="Status">Sonuç; fotoğraf atlandıysa null.</param>
 /// <param name="Action">Var olan çıktıya göre verilen karar; karar öncesinde hata olduysa null.</param>
@@ -30,6 +32,11 @@ public sealed record BatchItem(
     TimeSpan Elapsed)
 {
     public bool Skipped => Status is null;
+
+    /// <summary>
+    /// İşlenen fotoğrafın yazılan kaydı; atlanan fotoğrafta, programın aynı kaynaktan ürettiği önceki kayıt.
+    /// </summary>
+    public RecordEntry? Entry { get; init; }
 }
 
 public sealed record BatchProgress(int Done, int Total, BatchItem Item);
@@ -157,18 +164,7 @@ public sealed class BatchRunner(
             onError?.Invoke(store.FilePath, ex);
         }
 
-        // Adlar klasördeki tüm fotoğraflara göre verilir: yalnız bir kısmı seçilse de aynı ad çıkar.
-        var names = batchFiles.Select(p => Path.GetFileName(p)).ToHashSet(Paths);
-        try
-        {
-            names.UnionWith(Directory.EnumerateFiles(directory)
-                .Select(p => Path.GetFileName(p))
-                .Where(n => SupportedFiles.Classify(n) == FileKind.Photo));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            onError?.Invoke(directory, ex);
-        }
+        var names = OutputFolderNames.Assign(directory, batchFiles, record, onError);
 
         return new Folder
         {
@@ -176,7 +172,7 @@ public sealed class BatchRunner(
             Store = store,
             Record = record,
             Linked = linked,
-            Names = OutputNaming.Assign(names, record.OutputNames()),
+            Names = names,
         };
     }
 
@@ -214,10 +210,17 @@ public sealed class BatchRunner(
         var outputName = folder.Names[sourceName];
         var outputPath = Path.Combine(folder.OutputDirectory, outputName);
         var exists = File.Exists(outputPath);
+        var previous = folder.Record.Find(sourceName);
         var action = OutputDecision.Decide(
-            exists, folder.Record.Find(sourceName), sha256, options.ExistingOutput, options.Resuming);
+            exists, previous, sha256, options.ExistingOutput, options.Resuming, options.KeepManual);
         if (action is OutputAction.SkipAlreadyProcessed or OutputAction.SkipExisting)
-            return Finish(null, [], action, outputPath);
+        {
+            var known = previous is { HasOutput: true }
+                        && string.Equals(previous.SourceSha256, sha256, StringComparison.OrdinalIgnoreCase)
+                ? previous
+                : null;
+            return Finish(null, [], action, outputPath) with { Entry = known };
+        }
 
         PipelineResult result;
         try
@@ -277,7 +280,7 @@ public sealed class BatchRunner(
             }
         }
 
-        Save(folder, new RecordEntry
+        var entry = new RecordEntry
         {
             SourceName = sourceName,
             SourceSha256 = sha256,
@@ -288,9 +291,10 @@ public sealed class BatchRunner(
             ModelId = pipeline.ModelId,
             SettingsVersion = options.Pipeline.Version,
             UpdatedAt = _time.GetUtcNow(),
-        });
+        };
+        Save(folder, entry);
 
-        return Finish(status, issues, action, written);
+        return Finish(status, issues, action, written) with { Entry = entry };
     }
 
     private void Save(Folder folder, RecordEntry entry)

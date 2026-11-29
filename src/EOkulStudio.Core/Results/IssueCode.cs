@@ -12,6 +12,7 @@ public enum IssueCode
     OutputNotWritable,
     ProcessingError,
     BackgroundFailed,
+    FolderUnreadable,
 
     // Çıktı üretilir, kontrol gerekir
     FaceTooSmall,
@@ -32,4 +33,5 @@ public enum IssueCode
     EyeLevel,
     EyeTilt,
     FileSizeOutOfRange,
+    ExistingOutputKept,
 }

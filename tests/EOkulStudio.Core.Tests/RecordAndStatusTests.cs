@@ -69,6 +69,24 @@ public class OutputDecisionTests
         record.Find("a.jpg")!.OutputSha256.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(ExistingOutputPolicy.Overwrite, true, OutputAction.SkipExisting)]
+    [InlineData(ExistingOutputPolicy.AddSuffix, true, OutputAction.WriteWithSuffix)]
+    [InlineData(ExistingOutputPolicy.Overwrite, false, OutputAction.Write)]
+    public void Manual_output_can_be_kept_while_overwriting(
+        ExistingOutputPolicy policy, bool manual, OutputAction expected) =>
+        OutputDecision.Decide(
+                true, Entry(PhotoStatus.Success) with { ManuallyAdjusted = manual }, "abc", policy,
+                resuming: false, keepManual: true)
+            .Should().Be(expected);
+
+    [Fact]
+    public void Changed_photo_replaces_even_a_manual_output() =>
+        OutputDecision.Decide(
+                true, Entry(PhotoStatus.Success) with { ManuallyAdjusted = true }, "different",
+                ExistingOutputPolicy.Overwrite, resuming: false, keepManual: true)
+            .Should().Be(OutputAction.Write);
+
     [Fact]
     public void Failed_entry_does_not_own_an_existing_file() =>
         OutputDecision.Decide(true, Entry(PhotoStatus.Failed), "different", ExistingOutputPolicy.Skip, resuming: true)
@@ -81,6 +99,7 @@ public class IssueTests
     [
         IssueCode.FileNotFound, IssueCode.CorruptFile, IssueCode.UnsupportedFormat, IssueCode.InsideOutputFolder,
         IssueCode.NoFace, IssueCode.MultipleFaces, IssueCode.OutputNotWritable, IssueCode.ProcessingError, IssueCode.BackgroundFailed,
+        IssueCode.FolderUnreadable,
     ];
 
     [Fact]
