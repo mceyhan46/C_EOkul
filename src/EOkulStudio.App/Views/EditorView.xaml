@@ -1,0 +1,124 @@
+<UserControl x:Class="EOkulStudio.Desktop.Views.EditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:views="clr-namespace:EOkulStudio.Desktop.Views"
+             Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="24,4,24,8">
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding CounterText}"
+                       VerticalAlignment="Center" Margin="12,0,0,0" />
+            <TextBlock Style="{StaticResource ScreenTitle}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="24,0,24,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <views:CropCanvas AutomationProperties.Name="Kırpma çerçevesi" />
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel>
+                    <Border CornerRadius="6" Padding="12,8" Margin="0,0,0,8" BorderThickness="1"
+                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                            BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
+                            Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding FaceChoices}" Focusable="False"
+                                  Visibility="{Binding HasSeveralFaces, Converter={StaticResource Visible}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource BarButton}" MinHeight="44" Padding="12,0" Margin="0,0,6,6"
+                                        Content="{Binding Text}"
+                                        Command="{Binding DataContext.ChooseFaceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding Index}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Önizleme · 133×171 (2 kat gösterim)" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               Margin="0,0,0,6" />
+                    <Border Width="268" Height="344" BorderThickness="1" HorizontalAlignment="Center"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        <Grid>
+                            <TextBlock Margin="16" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Muted}">
+                                        <Setter Property="Text" Value="Önizleme burada görünür." />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NeedsFaceChoice}" Value="True">
+                                                <Setter Property="Text" Value="Yüz seçince önizleme burada görünür." />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Image Source="{Binding Preview, Converter={StaticResource Picture}}" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Önizleme" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Margin="0,12,0,0" IsEnabled="{Binding HasCrop}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Style="{StaticResource Muted}" Text="Yakınlaştır" HorizontalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Style="{StaticResource SmallButton}" Content="−" Command="{Binding ZoomOutCommand}"
+                                        ToolTip="Uzaklaştır (fare tekerleği)" AutomationProperties.Name="Uzaklaştır" />
+                                <TextBlock Text="{Binding ZoomText}" Width="56" TextAlignment="Center" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource SmallButton}" Content="+" Command="{Binding ZoomInCommand}"
+                                        ToolTip="Yakınlaştır (fare tekerleği)" AutomationProperties.Name="Yakınlaştır" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                            <TextBlock Style="{StaticResource Muted}" Text="Döndür" HorizontalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Style="{StaticResource SmallButton}" Content="↺" Command="{Binding RotateLeftCommand}"
+                                        ToolTip="Sola döndür (Ctrl+←)" AutomationProperties.Name="Sola döndür" />
+                                <TextBlock Text="{Binding AngleText}" Width="56" TextAlignment="Center" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource SmallButton}" Content="↻" Command="{Binding RotateRightCommand}"
+                                        ToolTip="Sağa döndür (Ctrl+→)" AutomationProperties.Name="Sağa döndür" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource BottomBar}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Left" Style="{StaticResource BarButton}" Content="Vazgeç" Command="{Binding CancelCommand}"
+                        ToolTip="Vazgeç (Esc)" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource BarButton}" Content="Otomatiğe Dön" Command="{Binding ResetCommand}"
+                            ToolTip="Programın önerdiği kırpmaya döner" />
+                    <ui:Button Style="{StaticResource PrimaryButton}" Content="Kaydet ve Sonraki" Command="{Binding SaveCommand}"
+                               ToolTip="Kaydet ve Sonraki (Enter)" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Margin="12,0" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="Sürükle: taşı · Tekerlek: yakınlaştır · Oklar: ince ayar · Ctrl+← →: döndür" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

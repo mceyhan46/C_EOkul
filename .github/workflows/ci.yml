@@ -34,10 +34,32 @@ jobs:
         run: dotnet build EOkulStudio.sln -c Release -p:Platform=x64
 
       - name: Testler
+        env:
+          EOKUL_SCREENSHOTS: ${{ github.workspace }}/publish/ekranlar
         run: >
           dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64 --no-build
           --results-directory ${{ github.workspace }}/publish/test-sonuclari
           --coverage --coverage-output-format cobertura --output Detailed
+
+      # Görüntüler yalnız kamu malı örnekten üretilir. Test kalsa da incelenebilsin diye her durumda yazılır.
+      - name: Ekran görüntülerini günlüğe yaz
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $files = Get-ChildItem publish/ekranlar -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name
+          if (-not $files) { 'Ekran görüntüsü yok'; exit 0 }
+          python -m pip install --quiet pillow==12.3.0
+          python scripts/gorsel-dok.py 1500 $files.FullName
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ekran-goruntuleri
+          path: publish/ekranlar
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Core kapsam eşiği
         shell: pwsh
@@ -48,6 +70,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Core kapsamı yetersiz' }
           python scripts/kapsam-denetle.py publish/test-sonuclari EOkulStudio.Infrastructure 0
           python scripts/kapsam-denetle.py publish/test-sonuclari EOkulStudio.Imaging 0
+          python scripts/kapsam-denetle.py publish/test-sonuclari EOkulFotoStudio 0
 
       - name: Tek dosya yayımla (self-contained)
         run: >
@@ -81,7 +104,7 @@ jobs:
           $logs = Get-ChildItem (Join-Path $data 'logs') -Filter *.log -ErrorAction SilentlyContinue
           if ($logs) { $logs | ForEach-Object { Get-Content $_ -Encoding utf8 } }
           if ($p.ExitCode -ne 0) { throw "Çıkış kodu: $($p.ExitCode)" }
-          foreach ($expected in 'Yerel kütüphaneler: ', 'Duman testi: pencere çizildi') {
+          foreach ($expected in 'Yerel kütüphaneler: ', 'Modeller yüklendi', 'Duman testi: pencere çizildi') {
             if (-not ($logs | Select-String -SimpleMatch $expected -Encoding utf8)) { throw "Günlükte yok: $expected" }
           }
           $files = Get-ChildItem publish\uygulama -Recurse -File
@@ -144,6 +167,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: eokul-foto-studio-iskelet
+          name: eokul-foto-studio
           path: publish/uygulama
           retention-days: 14

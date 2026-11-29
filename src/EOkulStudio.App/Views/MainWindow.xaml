@@ -2,21 +2,49 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 Title="{Binding Title}"
-                 Width="1100" Height="700" MinWidth="900" MinHeight="600"
+                 xmlns:vm="clr-namespace:EOkulStudio.Desktop.ViewModels"
+                 xmlns:views="clr-namespace:EOkulStudio.Desktop.Views"
+                 Title="E-Okul Foto Studio"
+                 Width="1366" Height="728" MinWidth="900" MinHeight="500"
                  WindowStartupLocation="CenterScreen"
+                 WindowBackdropType="None"
+                 UseLayoutRounding="True"
                  ExtendsContentIntoTitleBar="True">
-    <Grid>
+    <Grid x:Name="Root" Background="{DynamicResource ApplicationBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <ui:TitleBar Title="{Binding Title}" />
-        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
-            <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="{Binding Message}" FontSize="16" Margin="0,12,0,0" TextWrapping="Wrap"
-                       HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
+
+        <ui:TitleBar Title="E-Okul Foto Studio" Height="40">
+            <ui:TitleBar.TrailingContent>
+                <Button Command="{Binding OpenSettingsCommand}" Width="40" Height="32" Margin="0,0,12,0" Padding="0"
+                        Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Center"
+                        ToolTip="Ayarlar" AutomationProperties.Name="Ayarlar"
+                        Visibility="{Binding CanOpenSettings, Converter={StaticResource Visible}}">
+                    <ui:SymbolIcon Symbol="Settings24" FontSize="18" />
+                </Button>
+            </ui:TitleBar.TrailingContent>
+        </ui:TitleBar>
+
+        <ContentControl Grid.Row="1" Content="{Binding Screen}" Focusable="False">
+            <ContentControl.Resources>
+                <DataTemplate DataType="{x:Type vm:StartViewModel}">
+                    <views:StartView />
+                </DataTemplate>
+                <DataTemplate DataType="{x:Type vm:ProcessingViewModel}">
+                    <views:ProcessingView />
+                </DataTemplate>
+                <DataTemplate DataType="{x:Type vm:ResultsViewModel}">
+                    <views:ResultsView />
+                </DataTemplate>
+                <DataTemplate DataType="{x:Type vm:EditorViewModel}">
+                    <views:EditorView />
+                </DataTemplate>
+                <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                    <views:SettingsView />
+                </DataTemplate>
+            </ContentControl.Resources>
+        </ContentControl>
     </Grid>
 </ui:FluentWindow>

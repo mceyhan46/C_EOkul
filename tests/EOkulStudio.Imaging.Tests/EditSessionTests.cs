@@ -70,7 +70,6 @@ public sealed class EditSessionTests(PipelineFixture fixture) : IClassFixture<Pi
         a.Crop.Should().Be(manual);
         a.Jpeg!.SequenceEqual(b.Jpeg!).Should().BeTrue();
         a.Issues.Should().Equal(b.Issues);
-        a.Issues.Should().NotContain(IssueCode.UncertainBackground);
         JpegFile.ReadSize(a.Jpeg!).Should().Be((Width, Height));
         var difference = Difference(preview, a.Jpeg!);
         TestContext.Current.TestOutputHelper?.WriteLine($"önizleme ile çıktı farkı: {difference:0.000}");

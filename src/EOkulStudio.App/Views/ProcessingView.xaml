@@ -1,0 +1,91 @@
+<UserControl x:Class="EOkulStudio.Desktop.Views.ProcessingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Focusable="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel MaxWidth="900" Margin="40,16" VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource ScreenTitle}" Text="{Binding Heading}" />
+                <TextBlock Style="{StaticResource Muted}" Text="{Binding FolderText}" Margin="0,4,0,0"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Orientation="Horizontal" Margin="0,24,0,0"
+                            Visibility="{Binding IsWaiting, Converter={StaticResource Visible}}">
+                    <ui:Button Style="{StaticResource PrimaryButton}" Content="İşlemi Başlat" MinHeight="48" Margin="0,0,12,0"
+                               Command="{Binding StartCommand}" ToolTip="İşlemi Başlat (Enter)" />
+                    <Button Style="{StaticResource BarButton}" Content="Vazgeç" MinHeight="48" Command="{Binding CancelCommand}"
+                            ToolTip="Vazgeç (Esc)" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}">
+                    <DockPanel Margin="0,20,0,8">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding RemainingText}"
+                                   VerticalAlignment="Bottom" FontSize="15" />
+                        <TextBlock Text="{Binding CountText}" FontSize="44" FontWeight="SemiBold" />
+                    </DockPanel>
+                    <ProgressBar Height="8" Minimum="0" Maximum="{Binding Total, Mode=OneWay}" Value="{Binding Done, Mode=OneWay}"
+                                 AutomationProperties.Name="İlerleme" />
+
+                    <WrapPanel Margin="0,16,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,24,0">
+                            <Path Data="{StaticResource SuccessGlyph}" Width="16" Height="16" StrokeThickness="1.8"
+                                  Stroke="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock><Run Text="Başarılı " /><Run Text="{Binding SuccessCount, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,24,0">
+                            <Path Data="{StaticResource ReviewGlyph}" Width="16" Height="16" StrokeThickness="1.8"
+                                  Stroke="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock><Run Text="Kontrol gerekli " /><Run Text="{Binding ReviewCount, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource FailedGlyph}" Width="16" Height="16" StrokeThickness="1.8"
+                                  Stroke="{DynamicResource SystemFillColorCriticalBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock><Run Text="Başarısız " /><Run Text="{Binding FailedCount, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <TextBlock Text="Son işlenenler" FontWeight="SemiBold" Margin="0,24,0,8" />
+                    <ItemsControl ItemsSource="{Binding Recent}" Focusable="False" MinHeight="180">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" Columns="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4">
+                                    <Border Style="{StaticResource Card}" CornerRadius="4" Width="101" Height="129">
+                                        <Image Source="{Binding Thumbnail, Converter={StaticResource Picture}}" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <TextBlock Text="{Binding FileName}" FontSize="12" HorizontalAlignment="Center" MaxWidth="120"
+                                               TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Style="{StaticResource StatusIcon}" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Summary}" FontSize="12" MaxWidth="104"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Style="{StaticResource BottomBar}" Visibility="{Binding IsWaiting, Converter={StaticResource Hidden}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Content="İptal" MinWidth="150" Margin="0"
+                        HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" ToolTip="İptal (Esc)" />
+                <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="Pencereyi küçültebilirsiniz; işlem sürer. Asıl fotoğraflar değiştirilmez." />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

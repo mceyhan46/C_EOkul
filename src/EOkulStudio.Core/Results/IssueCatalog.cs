@@ -42,6 +42,41 @@ public static class IssueCatalog
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
+    /// <summary>Küçük resmin altına sığan kısa ad.</summary>
+    public static string ShortName(IssueCode code) => code switch
+    {
+        IssueCode.FileNotFound => "Dosya yok",
+        IssueCode.CorruptFile => "Bozuk dosya",
+        IssueCode.UnsupportedFormat => "Desteklenmiyor",
+        IssueCode.InsideOutputFolder => "Çıktı klasöründe",
+        IssueCode.NoFace => "Yüz yok",
+        IssueCode.MultipleFaces => "Birden fazla yüz",
+        IssueCode.OutputNotWritable => "Yazılamıyor",
+        IssueCode.ProcessingError => "İşlem hatası",
+        IssueCode.BackgroundFailed => "Arka plan ayrılamadı",
+        IssueCode.FolderUnreadable => "Klasör okunamadı",
+        IssueCode.FaceTooSmall => "Yüz küçük",
+        IssueCode.LowResolution => "Düşük çözünürlük",
+        IssueCode.Blurry => "Bulanık",
+        IssueCode.LowLight => "Karanlık",
+        IssueCode.ExcessiveTilt => "Baş eğik",
+        IssueCode.EyesMaybeClosed => "Gözler kapalı olabilir",
+        IssueCode.UncertainBackground => "Arka plan",
+        IssueCode.HeadCutInSource => "Baş kesik",
+        IssueCode.ShouldersCut => "Omuz kesik",
+        IssueCode.HeadCut => "Baş çerçeve dışında",
+        IssueCode.HeadTight => "Üst boşluk az",
+        IssueCode.ChinCut => "Çene kenarda",
+        IssueCode.FaceSmallInFrame => "Yüz küçük kalıyor",
+        IssueCode.FaceLargeInFrame => "Yüz büyük",
+        IssueCode.OffCenter => "Ortalı değil",
+        IssueCode.EyeLevel => "Göz hizası",
+        IssueCode.EyeTilt => "Göz çizgisi eğik",
+        IssueCode.FileSizeOutOfRange => "Dosya boyutu",
+        IssueCode.ExistingOutputKept => "Eski dosya duruyor",
+        _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
+    };
+
     private static IssueInfo Blocking(string message, string action) => new(message, action, true);
 
     private static IssueInfo Review(string message, string action) => new(message, action, false);

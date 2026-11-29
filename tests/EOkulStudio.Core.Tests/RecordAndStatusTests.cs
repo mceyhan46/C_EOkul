@@ -110,6 +110,7 @@ public class IssueTests
             var info = IssueCatalog.Get(code);
             info.Message.Should().NotBeNullOrWhiteSpace();
             info.Action.Should().NotBeNullOrWhiteSpace();
+            IssueCatalog.ShortName(code).Length.Should().BeInRange(1, 24);
             info.BlocksOutput.Should().Be(Blocking.Contains(code), $"{code}");
         }
     }
@@ -119,6 +120,8 @@ public class IssueTests
     {
         var act = () => IssueCatalog.Get((IssueCode)999);
         act.Should().Throw<ArgumentOutOfRangeException>();
+        var shortName = () => { IssueCatalog.ShortName((IssueCode)999); };
+        shortName.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
