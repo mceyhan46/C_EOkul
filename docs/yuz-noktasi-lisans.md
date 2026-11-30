@@ -1,6 +1,6 @@
 # Yüz noktası modeli: lisans denetimi ve ön ölçüm (28.11.2026)
 
-Amaç: otomatik eğim düzeltmeyi iyileştirmek. **Uygulamaya henüz model eklenmedi; onay bekliyor.**
+Amaç: otomatik eğim düzeltmeyi iyileştirmek. **Güncelleme (30.11.2026):** onayınızla Face Mesh V2 eklendi; ölçüm sonucu [Aşama 3 raporunda](asama3-rapor.md). Aşağısı ekleme öncesi durumdur.
 
 ## Lisanslar
 | Model | Lisans (kaynaktaki ifade) | Sonuç |
