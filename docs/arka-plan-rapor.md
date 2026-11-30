@@ -1,0 +1,89 @@
+# Arka plan modeli ve paket raporu (30.11.2026)
+
+Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46384700368) (`302b803`)
+
+Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
+
+## Yapılanlar
+| Konu | Önce | Şimdi |
+|---|---|---|
+| Arka plan modeli | MODNet | BiRefNet lite, 512 giriş (MIT) |
+| Kenar süzgeci | OpenCV `ximgproc` guided filter | Kaldırıldı; yalnız düzey ayarı |
+| Yüz bulucu | YuNet, OpenCV DNN ile | Aynı ağırlıklar, ONNX Runtime ile |
+| OpenCV yerel dosyası | 65,4 MB, hazır tam paket | 9,85 MB, yalnız `core`, `imgproc`, `imgcodecs` derlenir |
+| Yayım biçimi | Tek exe, .NET içinde | Küçük exe + DLL'ler; **.NET 10 Desktop Runtime gerekir** |
+| Paket | 9 dosya, 258,6 MB | 55 dosya, 132,8 MB (87,7 MB'si arka plan modeli) |
+
+İki paket boyutu tam eşdeğer değil: eskisi .NET'i içinde taşıyordu.
+
+Aşama 0'ın deneme programı ve iş akışı silindi.
+
+## Kare parçaların nedeni
+Plandaki "MODNet'in kaba katmanı" tahmini bu hata için **yanlış çıktı**. Eski kenar süzgeci, açık fon önündeki gri/siyah keskin kenarlarda sayısal olarak yanlış sonuç veriyor.
+
+Windows'ta, eski programın kütüphanesiyle (OpenCvSharp 4.13) ve aynı ayarla, süzgeç çıktısı doğrudan tanımdan hesaplanan değerle karşılaştırıldı (maske 0–1 aralığındadır):
+
+| Girdi | En büyük fark | Sayı olmayan (NaN) piksel | 0,2'den çok sapan piksel |
+|---|---|---|---|
+| Kamu malı portreden yapay duvar önü görüntüsü | 12,6 | 0 | 386 / 941.184 |
+| Tam yapay siyah gövde | 17,1 | 23.479 | 10.813 / 990.000 |
+
+Sapan pikseller çıktıda kare gri/beyaz parça olarak görünüyor.
+
+**Sınır:** Sizin görsellerinizdeki parçaların görünümü bununla uyuşuyor, ama özgün fotoğraflar olmadan tek nedenin bu olduğu kanıtlanamaz. Ayrıca koyulaştırılmış altı yapay örnekte eski programın son çıktısında (133×171) kare parça görülmedi; parça her görüntüde oluşmuyor veya kırpım dışında kalabiliyor.
+
+## Model karşılaştırması (Linux, 2 çekirdek)
+| | MODNet | BiRefNet lite 512 | 768 | 1024 |
+|---|---|---|---|---|
+| Maske süresi | ~0,25 sn | ~1,5 sn | ~3 sn | ~6 sn |
+| En yüksek bellek | ~0,3 GB | ~1 GB | ~2 GB | 2,7–4,4 GB |
+
+- Yapay koyu giysi örneklerinde ve portrede MODNet'te saç halesi ve arka plan kalıntısı vardı; BiRefNet temizdi.
+- 133×171 çıktıda 512 ile 768 ayırt edilemedi; 512 seçildi.
+- Windows'ta altı yapay örnekte yeni programın saç kenarı eskisinden belirgin biçimde daha az puslu.
+
+**Kanıt zayıf:** denemeler esas olarak tek bir gerçek fotoğrafa ve ondan üretilen türevlere dayanıyor.
+
+## Doğrulananlar
+- Testler **375 / 375**. Satır kapsamı: Core %99,9 · Imaging %95,6 · Infrastructure %92,5 · Uygulama %73,7.
+- Duman testi geçti (OpenCV 4.14.0, ONNX Runtime 1.32.0); eksik Visual C++ DLL yok.
+- Model çevirme: 8 ayrı Windows/Linux işinde (AMD EPYC 7763 ve 9V74, Intel Xeon) ve yerelde birebir aynı dosya.
+
+### Derlemede bulunup düzeltilen hata
+Çevrilen modelin özeti ilk iki makinede tutmuş, üçüncü derlemede tutmamıştı ("her yerde aynı" sonucuna erken varmıştım). Dışa aktarma sırasındaki katman birleştirmesi işlemciye göre farklı son basamak üretiyordu. Birleştirme kapatıldı; ONNX Runtime bunu yüklerken yapıyor. Çıktı farkı en çok 0,0000005; yükleme yerelde yaklaşık 0,3 sn uzadı.
+
+## Hız ve bellek
+10 dosyalık yapay örnek, 2 fotoğraf aynı anda, GitHub sunucusu (2 çekirdek):
+
+| | Aşama 3 (EPYC 7763) | Şimdi (EPYC 7763) | Şimdi (EPYC 9V74) |
+|---|---|---|---|
+| İşlenen fotoğraf başına geçen süre | 0,78–2,00 sn | 3,09–5,86 sn | 2,22–4,35 sn |
+| Toplam süre / dosya sayısı | – | 1,54 sn | 1,28 sn |
+| En yüksek bellek | 879 MB | 1043 MB | 1052 MB |
+
+Geçen süreye maske sırası beklemesi dahildir. **Fotoğraf başına ≤1,5 sn hedefi artık sağlanmıyor**; bu, daha iyi maskenin bedeli. İşlemci türleri farklı olduğundan son sütun ilk sütunla doğrudan karşılaştırılmaz.
+
+## Bilinen sınırlar
+- Koyu giysiyle birleşen, elde tutulan koyu nesneler maskeden düşebiliyor.
+- Kenar daha keskin; ince saç telleri kaybolabiliyor.
+- `onnxruntime.dll` (19,65 MB) resmî tam dosya. Yalnız kullanılan işlemlerle küçültmek için kaynaktan derlemek gerekir; yapılmadı.
+- `Wpf.Ui.dll` (6,26 MB) küçültülmedi.
+
+## Doğrulanamayanlar
+- Windows 11; gerçek öğrenci fotoğrafları; okul bilgisayarında süre ve bellek.
+- .NET kurulu olmayan temiz bir bilgisayarda uyarı ve kurulum akışı; internetsiz kurulum.
+- Yeni model ve süzgeç için ayrı bir inceleyiciyle kod kontrolü yapılmadı.
+
+## Planda olup yapılmayanlar
+Karşılaştırma aracı, "Kenar: Doğal / Keskin" ayarı, silgi fırçası, kurulum paketi (Aşama 4).
+
+## Deneme
+1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) kurun.
+2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46384700368) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 14.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
+3. `EOkulFotoStudio.exe` dosyasını çalıştırın. İmzasız olduğundan Windows uyarabilir.
+4. Sorunlu fotoğrafların **kopyasıyla** deneyin (siyah giysi, başörtüsü, dağınık saç). Kopyada `E_Okul` klasörü varsa silin, yoksa "atla" nedeniyle yeniden üretilmez.
+5. Sonucu ve fotoğraf başına süreyi tarif etmeniz yeterli; öğrenci fotoğrafı depoya konmamalı.
+
+## Kaynaklar
+- [BiRefNet lite model sayfası](https://huggingface.co/ZhengPeng7/BiRefNet_lite) · [BiRefNet deposu](https://github.com/ZhengPeng7/BiRefNet)
+- [OpenCvSharp](https://github.com/shimat/opencvsharp) · [OpenCV Zoo (YuNet)](https://github.com/opencv/opencv_zoo)

@@ -2,9 +2,9 @@
 
 Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüştürecek çevrimdışı Windows uygulaması.
 
-**Durum:** Aşama 3 (arayüz) tamamlandı, deneme bekliyor. Kurulum paketi henüz yok. Arka plan modeli BiRefNet lite oldu ve paket küçültüldü; deneme bekliyor.
+**Durum:** Aşama 3 (arayüz) tamamlandı. Arka plan modeli BiRefNet lite oldu ve paket küçültüldü; Windows 11'de gerçek fotoğrafla deneme bekliyor. Kurulum paketi henüz yok.
 
-- Raporlar: [Aşama 0](docs/asama0-rapor.md) · [Aşama 1](docs/asama1-rapor.md) · [Aşama 2](docs/asama2-rapor.md) · [Aşama 3](docs/asama3-rapor.md)
+- Raporlar: [Aşama 0](docs/asama0-rapor.md) · [Aşama 1](docs/asama1-rapor.md) · [Aşama 2](docs/asama2-rapor.md) · [Aşama 3](docs/asama3-rapor.md) · [Arka plan ve paket](docs/arka-plan-rapor.md)
 - Windows 11 uyumluluk testi: [docs/asama0-windows11-testi.md](docs/asama0-windows11-testi.md)
 - Gereksinimler: [docs/PROMPT.md](docs/PROMPT.md)
 
@@ -37,6 +37,7 @@ eokul-cli.exe "D:\Fotograflar" --karsilastirma "D:\Denetim"
 Üç dosya depoda tutulmaz; bir kez hazırlanır. En kolayı CI çalışmasının paketlerini (`yuz-noktasi-modeli`, `arka-plan-modeli` → `models`; `opencv-yerel` → `native\win-x64`) indirip açmaktır. Kendiniz üretmek isterseniz:
 
 ```powershell
+$env:PYTHONUTF8 = '1'
 # Yüz noktası modeli (Python 3.12)
 python -m pip install -r scripts/yuz-noktasi-gereksinimler.txt
 python scripts/yuz-noktasi-donustur.py models/face_landmarks_v2.onnx
@@ -46,7 +47,7 @@ python scripts/birefnet-donustur.py models/birefnet_lite_512.onnx
 # Küçük OpenCV (Visual Studio C++ araçları, CMake, NASM)
 ./scripts/opencv-derle.ps1
 ```
-Model çevirme komutları yalnız Linux'ta denendi; Windows'ta üretilen dosyanın özeti tutmayabilir.
+Model çevirme komutları GitHub sunucularında Windows'ta ve Linux'ta aynı dosyaları verdi; Windows 11'de denenmedi.
 
 ```powershell
 ./scripts/indir-modeller.ps1   # diğer modelleri indirir; hepsini SHA-256 ile doğrular

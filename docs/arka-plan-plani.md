@@ -1,6 +1,8 @@
 # Arka plan temizlemeyi iyileştirme planı
 
-Tarih: 29.11.2026 · Durum: **onay bekliyor** (model değişikliği henüz yapılmadı)
+Tarih: 29.11.2026 · Durum: **onaylandı ve model değiştirildi** (30.11.2026). Sonuç: [arka-plan-rapor.md](arka-plan-rapor.md)
+
+> **Düzeltme (30.11.2026):** Kare parçalar için aşağıdaki neden tahmini yanlış çıktı. Parçaları eski kenar süzgecinin (guided filter) sayısal hatası üretiyor; bu Windows'ta doğrulandı. Aşağısı planın yazıldığı günkü hâlidir.
 
 ## 1. Sorun
 Gönderilen 10 çıktıda iki ayrı kusur var:
