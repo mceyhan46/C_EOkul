@@ -19,7 +19,7 @@ public sealed class ModelStoreTests : IDisposable
     {
         var store = new ModelStore(Shipped);
 
-        store.Load(ModelStore.MattingFile).Id.Should().Be("birefnet_lite_512:86ec4314");
+        store.Load(ModelStore.MattingFile).Id.Should().Be("birefnet_lite_512:0c29111e");
         store.Load(ModelStore.FaceFile).Id.Should().Be("face_detection_yunet_2026may:ebafce4e");
         store.Load(ModelStore.LandmarkFile).Id.Should().StartWith("face_landmarks_v2:");
     }

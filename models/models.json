@@ -1,7 +1,7 @@
 [
   {
     "file": "birefnet_lite_512.onnx",
-    "sha256": "86ec431485299061d99a62851073c0f50c052a7be5320749b87009c7c7590078",
+    "sha256": "0c29111eac3069d8eb52c944a7d8a6b11727ed41a51c66d9f30d82fe42e991b2",
     "license": "MIT",
     "source": "ZhengPeng7/BiRefNet resmi lite agirliklari (surum v1); scripts/birefnet-donustur.py ile 512 girisli ONNX'e cevrilir",
     "script": "scripts/birefnet-donustur.py (Python 3.13; paketler scripts/birefnet-gereksinimler.txt)"

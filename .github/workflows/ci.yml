@@ -58,6 +58,12 @@ jobs:
           python -m pip install --quiet -r scripts/birefnet-gereksinimler.txt --extra-index-url https://download.pytorch.org/whl/cpu
           python scripts/birefnet-donustur.py cikti/birefnet_lite_512.onnx
 
+      # Yanlış dosya önbelleğe ve sonraki işlere geçmesin diye özet burada da denetlenir.
+      - name: Model özetini denetle
+        run: |
+          beklenen=$(jq -r '.[] | select(.file == "birefnet_lite_512.onnx") | .sha256' models/models.json)
+          echo "$beklenen  cikti/birefnet_lite_512.onnx" | sha256sum --check
+
       - uses: actions/upload-artifact@v7
         with:
           name: arka-plan-modeli

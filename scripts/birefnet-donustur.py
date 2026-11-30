@@ -176,7 +176,10 @@ def main() -> None:
         with torch.inference_mode():
             torch.onnx.export(
                 model, torch.zeros(1, 3, size, size), str(output), opset_version=OPSET, dynamo=False,
-                input_names=["input_image"], output_names=["mask"], do_constant_folding=True)
+                input_names=["input_image"], output_names=["mask"],
+                # Dışa aktarırken hesap yapılmaz: katman birleştirmesi işlemciye göre son basamakta farklı sayı
+                # üretir ve dosya özeti tutmaz. Aynı birleştirmeyi ONNX Runtime modeli yüklerken yapar.
+                do_constant_folding=False, training=torch.onnx.TrainingMode.PRESERVE)
         halve_weights(output)
         compare(model, output, size)
     print(f"onnx sha256: {sha256(output)} ({output.stat().st_size} bayt)")
