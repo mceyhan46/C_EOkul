@@ -5,7 +5,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="OpenCvSharp4" />
-    <PackageReference Include="OpenCvSharp4.runtime.win" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="EOkulStudio.Imaging.Tests" />

@@ -75,7 +75,7 @@ public sealed class PipelineOutputTests(PipelineFixture fixture) : IClassFixture
     {
         // Örnekteki kişi, kendi maskesiyle doygun yeşil bir zemine oturtulup yeniden işlenir.
         using var sample = TestImages.Sample();
-        var model = new ModnetModel(ModelStore.InDirectory(AppContext.BaseDirectory).Load(ModelStore.MattingFile), 2);
+        var model = new BiRefNetModel(ModelStore.InDirectory(AppContext.BaseDirectory).Load(ModelStore.MattingFile));
         byte[] green;
         using (model)
         using (var small = model.Predict(sample, TestContext.Current.CancellationToken))

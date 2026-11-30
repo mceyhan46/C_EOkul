@@ -1,4 +1,3 @@
-using EOkulStudio.Core.Imaging;
 using Microsoft.ML.OnnxRuntime;
 using OpenCvSharp;
 
@@ -15,22 +14,42 @@ public interface IMattingModel : IDisposable
     Mat Predict(Mat bgr, CancellationToken cancellationToken = default);
 }
 
-/// <summary>MODNet (Apache-2.0), ONNX Runtime ile işlemcide.</summary>
-public sealed class ModnetModel : IMattingModel
+/// <summary>BiRefNet lite (MIT), ONNX Runtime ile işlemcide.</summary>
+/// <remarks>
+/// Bir çalıştırma yaklaşık 1 GB bellek ister; bu yüzden çalıştırmalar sıraya alınır ve her biri bütün çekirdekleri
+/// kullanır. Bellek, çalıştırmalar arasında tutulmaz.
+/// </remarks>
+public sealed class BiRefNetModel : IMattingModel
 {
-    private readonly InferenceSession _session;
+    private static readonly float[] Mean = [0.485f, 0.456f, 0.406f];
+    private static readonly float[] Deviation = [0.229f, 0.224f, 0.225f];
 
-    /// <param name="threads">Bir model çalıştırmasının kullanacağı iş parçacığı sayısı.</param>
-    public ModnetModel(LoadedModel model, int threads)
+    private readonly InferenceSession _session;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly int _size;
+
+    /// <param name="threads">Bir çalıştırmanın iş parçacığı sayısı; 0 ise fiziksel çekirdek sayısı.</param>
+    public BiRefNetModel(LoadedModel model, int threads = 0)
     {
         ArgumentNullException.ThrowIfNull(model);
         using var options = new SessionOptions
         {
-            IntraOpNumThreads = Math.Max(1, threads),
+            IntraOpNumThreads = Math.Max(0, threads),
             InterOpNumThreads = 1,
+            EnableCpuMemArena = false,
+            EnableMemoryPattern = false,
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
         };
         _session = new InferenceSession(model.Content, options);
+
+        // Giriş boyutu modelde sabittir: [1, 3, N, N].
+        var shape = _session.InputMetadata[_session.InputNames[0]].Dimensions;
+        if (shape is not [1, 3, var height, var width] || height != width || width <= 0)
+        {
+            _session.Dispose();
+            throw new InvalidDataException("Arka plan modelinin giriş boyutu beklenenden farklı.");
+        }
+        _size = width;
         Id = model.Id;
     }
 
@@ -39,26 +58,27 @@ public sealed class ModnetModel : IMattingModel
     public Mat Predict(Mat bgr, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bgr);
-        var (width, height) = ModelInput.MattingSize(bgr.Width, bgr.Height);
 
+        // Model, görüntüyü en-boy oranına bakmadan kareye getirilmiş bekler.
         using var resized = new Mat();
-        Cv2.Resize(bgr, resized, new Size(width, height), 0, 0,
-            bgr.Width > width ? InterpolationFlags.Area : InterpolationFlags.Cubic);
+        Cv2.Resize(bgr, resized, new Size(_size, _size), 0, 0,
+            bgr.Width > _size && bgr.Height > _size ? InterpolationFlags.Area : InterpolationFlags.Linear);
         resized.GetArray(out Vec3b[] pixels);
 
-        // NCHW, RGB, (x - 127.5) / 127.5
-        var plane = width * height;
+        // NCHW, RGB, (x / 255 - ortalama) / sapma
+        var plane = _size * _size;
         var input = new float[3 * plane];
         for (var i = 0; i < plane; i++)
         {
-            input[i] = (pixels[i].Item2 - 127.5f) / 127.5f;
-            input[plane + i] = (pixels[i].Item1 - 127.5f) / 127.5f;
-            input[2 * plane + i] = (pixels[i].Item0 - 127.5f) / 127.5f;
+            input[i] = (pixels[i].Item2 / 255f - Mean[0]) / Deviation[0];
+            input[plane + i] = (pixels[i].Item1 / 255f - Mean[1]) / Deviation[1];
+            input[2 * plane + i] = (pixels[i].Item0 / 255f - Mean[2]) / Deviation[2];
         }
 
-        using var tensor = OrtValue.CreateTensorValueFromMemory(input, [1L, 3, height, width]);
+        using var tensor = OrtValue.CreateTensorValueFromMemory(input, [1L, 3, _size, _size]);
         using var run = new RunOptions();
         using var registration = cancellationToken.Register(() => run.Terminate = true);
+        _gate.Wait(cancellationToken);
         try
         {
             var inputs = new Dictionary<string, OrtValue> { [_session.InputNames[0]] = tensor };
@@ -67,7 +87,7 @@ public sealed class ModnetModel : IMattingModel
             if (values.Length != plane)
                 throw new InvalidDataException("Modelin çıktı boyutu beklenenden farklı.");
 
-            var mask = new Mat(height, width, MatType.CV_32FC1);
+            var mask = new Mat(_size, _size, MatType.CV_32FC1);
             mask.SetArray(values.ToArray());
             return mask;
         }
@@ -75,7 +95,15 @@ public sealed class ModnetModel : IMattingModel
         {
             throw new OperationCanceledException(cancellationToken);
         }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    public void Dispose() => _session.Dispose();
+    public void Dispose()
+    {
+        _session.Dispose();
+        _gate.Dispose();
+    }
 }

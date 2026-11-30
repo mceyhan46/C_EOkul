@@ -14,7 +14,7 @@ public class LandmarkTests
     [Fact]
     public void Landmark_model_measures_roll_better_than_the_face_detector()
     {
-        using var detector = new FaceDetector(Load(ModelStore.FaceFile).Path);
+        using var detector = new FaceDetector(Load(ModelStore.FaceFile));
         using var landmarks = new FaceLandmarker(Load(ModelStore.LandmarkFile), 2);
         var old = Errors(new FaceAnalyzer(detector));
         var mesh = Errors(new FaceAnalyzer(detector, landmarks));

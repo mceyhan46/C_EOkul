@@ -1,8 +1,8 @@
 """Yerel (native) DLL bağımlılıklarını denetler.
 
-Kullanım: yerel-bagimliliklar.py <dağıtım klasörü> <ayrı yayım klasörü>
-İkinci klasördeki (tek dosyaya gömülen DLL'leri de içeren) dosyaların istediği her Visual C++ DLL'i
-dağıtım klasöründe exe'nin yanında bulunmalıdır; yoksa çıkış kodu 1 olur.
+Kullanım: yerel-bagimliliklar.py <dağıtım klasörü>
+Klasördeki yerel dosyaların istediği her Visual C++ DLL'i aynı klasörde, exe'nin yanında bulunmalıdır;
+yoksa çıkış kodu 1 olur.
 """
 import os
 import re
@@ -14,8 +14,7 @@ VC_REDIST = re.compile(r"^(vcruntime\d+(_\d+)?|msvcp\d+(_\w+)?|vcomp\d+|concrt\d
 API_SET = re.compile(r"^(api|ext)-ms-", re.I)
 
 
-def main(shipped: str, folder: str) -> int:
-    beside_exe = {name.lower() for name in os.listdir(shipped)}
+def main(folder: str) -> int:
     bundled = {name.lower() for name in os.listdir(folder)}
     needed: dict[str, set[str]] = {}
     for name in sorted(os.listdir(folder), key=str.lower):
@@ -43,7 +42,7 @@ def main(shipped: str, folder: str) -> int:
     print("\nGereken Visual C++ DLL'leri:")
     missing = 0
     for dll, users in sorted(needed.items()):
-        ok = dll in beside_exe
+        ok = dll in bundled
         missing += not ok
         print(f"    {dll}: {'exe yanında' if ok else 'EKSİK'} <- {', '.join(sorted(users))}")
     print(f"\nEksik sayısı: {missing}")
@@ -51,4 +50,4 @@ def main(shipped: str, folder: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    sys.exit(main(sys.argv[1]))

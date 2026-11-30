@@ -1,0 +1,14 @@
+# BiRefNet lite modelini ONNX'e çevirmek için (Python 3.13). Programın kendisi Python kullanmaz.
+# Linux'ta yalnız işlemci sürümü için: --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+torchvision==0.29.2
+timm==1.0.31
+einops==0.8.2
+kornia==0.9.2
+huggingface_hub==2.5.0
+safetensors==0.8.0
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+numpy==2.5.5
+onnx==1.23.2
+onnxruntime==1.32.0

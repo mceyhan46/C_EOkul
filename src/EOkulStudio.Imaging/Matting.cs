@@ -1,11 +1,10 @@
 using EOkulStudio.Core.Cropping;
 using EOkulStudio.Core.Imaging;
 using OpenCvSharp;
-using OpenCvSharp.XImgProc;
 
 namespace EOkulStudio.Imaging;
 
-/// <summary>Bir bölgenin çalışma çözünürlüğündeki görüntüsü ve inceltilmiş kişi maskesi.</summary>
+/// <summary>Bir bölgenin çalışma çözünürlüğündeki görüntüsü ve temizlenmiş kişi maskesi.</summary>
 internal sealed class Matte : IDisposable
 {
     public required PixelRect Region { get; init; }
@@ -29,11 +28,9 @@ internal sealed class Matte : IDisposable
     }
 }
 
-/// <summary>Model maskesini kaynak ayrıntısına oturtur ve yalnız yüzün sahibini bırakır.</summary>
+/// <summary>Model maskesini çalışma çözünürlüğüne getirir ve yalnız yüzün sahibini bırakır.</summary>
 internal static class Matting
 {
-    private const double GuideRadius = 0.025;
-    private const double GuideEpsilon = 1e-5 * 255 * 255;
     private const double LevelLow = 0.04;
     private const double LevelRange = 0.92;
     private const double ReachRadius = 0.08;
@@ -76,15 +73,9 @@ internal static class Matting
             if (MatteAnalysis.FaceCoverage(raw, alpha.Width, alpha.Height, faceBox) < MatteAnalysis.MinFaceCoverage)
                 return null;
 
-            var unit = CropGeometry.FaceUnit(face.Box) * scaleX;
-            var radius = Math.Max(2, (int)Math.Round(unit * GuideRadius));
-            using (var refined = new Mat())
-            {
-                // Kılavuz 8 bit olmalı; ondalıklı 3 kanallı kılavuzda süzgeç yalnızca bulanıklaştırıyor.
-                CvXImgProc.GuidedFilter(image, alpha, refined, radius, GuideEpsilon);
-                // Düzeyler: (a - 0,04) / 0,92
-                refined.ConvertTo(alpha, MatType.CV_32FC1, 1.0 / LevelRange, -LevelLow / LevelRange);
-            }
+            // Düzeyler: (a - 0,04) / 0,92. Model maskesi ayrıca kenar süzgecinden geçirilmez: denemede kenarı
+            // yumuşatıyordu.
+            alpha.ConvertTo(alpha, MatType.CV_32FC1, 1.0 / LevelRange, -LevelLow / LevelRange);
             Clamp(alpha);
 
             alpha.GetArray(out float[] values);

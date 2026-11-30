@@ -6,3 +6,4 @@ out/
 *.onnx
 publish/
 redist/
+native/

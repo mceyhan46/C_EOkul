@@ -1,25 +1,40 @@
-using System.Collections.Concurrent;
 using EOkulStudio.Core.Cropping;
+using EOkulStudio.Core.Imaging;
+using Microsoft.ML.OnnxRuntime;
 using OpenCvSharp;
 
 namespace EOkulStudio.Imaging;
 
-/// <param name="Box">Yüz kutusu.</param>
-/// <param name="Points">Göz, göz, burun ucu, ağız köşesi, ağız köşesi.</param>
-public sealed record DetectedFace(RectD Box, IReadOnlyList<PointD> Points, float Score);
-
-/// <summary>
-/// YuNet yüz bulucu. Giriş her zaman karedir; her kare boyutu için iş parçacıkları arasında paylaşılmayan
-/// bulucular yeniden kullanılır.
-/// </summary>
-public sealed class FaceDetector(string modelPath) : IDisposable
+/// <summary>YuNet yüz bulucu (MIT), ONNX Runtime ile işlemcide. Giriş her zaman karedir.</summary>
+public sealed class FaceDetector : IDisposable
 {
     public const float MinScore = 0.3f;
     private const float NmsThreshold = 0.3f;
     private const int TopK = 100;
 
-    private readonly ConcurrentDictionary<int, ConcurrentBag<FaceDetectorYN>> _pool = new();
-    private bool _disposed;
+    /// <summary>Modelin ızgaraları tam bölünsün diye giriş bu sayının katına tamamlanır.</summary>
+    private const int Divisor = 32;
+
+    private static readonly int[] Strides = [8, 16, 32];
+    private static readonly string[] OutputKinds = ["cls", "obj", "bbox", "kps"];
+
+    private static readonly string[] OutputNames =
+        [.. Strides.SelectMany(stride => OutputKinds.Select(kind => $"{kind}_{stride}"))];
+
+    private readonly InferenceSession _session;
+
+    /// <param name="threads">Bir model çalıştırmasının kullanacağı iş parçacığı sayısı.</param>
+    public FaceDetector(LoadedModel model, int threads = 1)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        using var options = new SessionOptions
+        {
+            IntraOpNumThreads = Math.Max(1, threads),
+            InterOpNumThreads = 1,
+            GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+        };
+        _session = new InferenceSession(model.Content, options);
+    }
 
     /// <summary>Görüntünün uzun kenarını en çok <paramref name="size"/> yapıp (büyütmeden) yüz arar.</summary>
     /// <returns>Görüntü koordinatında yüzler.</returns>
@@ -46,46 +61,47 @@ public sealed class FaceDetector(string modelPath) : IDisposable
             .ToList();
     }
 
-    /// <summary>Kare görüntüde yüz arar.</summary>
+    /// <summary>Kare görüntüde yüz arar. Aynı anda birçok iş parçacığından çağrılabilir.</summary>
     public IReadOnlyList<DetectedFace> DetectSquare(Mat square)
     {
         ArgumentNullException.ThrowIfNull(square);
-        ObjectDisposedException.ThrowIf(_disposed, this);
         if (square.Width != square.Height) throw new ArgumentException("Giriş kare olmalı.", nameof(square));
+        if (square.Type() != MatType.CV_8UC3) throw new ArgumentException("Giriş 8 bit BGR olmalı.", nameof(square));
 
         var size = square.Width;
-        var bag = _pool.GetOrAdd(size, _ => []);
-        if (!bag.TryTake(out var detector))
-            detector = FaceDetectorYN.Create(modelPath, string.Empty, new Size(size, size), MinScore, NmsThreshold, TopK);
-        try
+        var padded = (size + Divisor - 1) / Divisor * Divisor;
+        square.GetArray(out Vec3b[] pixels);
+
+        // NCHW, BGR, 0..255; tamamlanan sağ ve alt kenar sıfır kalır.
+        var plane = padded * padded;
+        var input = new float[3 * plane];
+        for (var y = 0; y < size; y++)
         {
-            using var rows = new Mat();
-            detector.Detect(square, rows);
-            var faces = new List<DetectedFace>();
-            if (rows.Empty()) return faces;
-            var count = rows.Rows;
-            for (var i = 0; i < count; i++)
+            for (var x = 0; x < size; x++)
             {
-                var box = new RectD(rows.Get<float>(i, 0), rows.Get<float>(i, 1), rows.Get<float>(i, 2), rows.Get<float>(i, 3));
-                var points = new PointD[5];
-                for (var p = 0; p < points.Length; p++)
-                    points[p] = new PointD(rows.Get<float>(i, 4 + 2 * p), rows.Get<float>(i, 5 + 2 * p));
-                faces.Add(new DetectedFace(box, points, rows.Get<float>(i, 14)));
+                var pixel = pixels[y * size + x];
+                var i = y * padded + x;
+                input[i] = pixel.Item0;
+                input[plane + i] = pixel.Item1;
+                input[2 * plane + i] = pixel.Item2;
             }
-            return faces;
         }
-        finally
+
+        using var tensor = OrtValue.CreateTensorValueFromMemory(input, [1L, 3, padded, padded]);
+        using var run = new RunOptions();
+        var inputs = new Dictionary<string, OrtValue> { [_session.InputNames[0]] = tensor };
+        using var outputs = _session.Run(run, inputs, OutputNames);
+
+        var levels = new YuNetLevel[Strides.Length];
+        for (var level = 0; level < Strides.Length; level++)
         {
-            bag.Add(detector);
+            float[] Values(int kind) =>
+                outputs[level * OutputKinds.Length + kind].GetTensorDataAsSpan<float>().ToArray();
+
+            levels[level] = new YuNetLevel(Strides[level], Values(0), Values(1), Values(2), Values(3));
         }
+        return YuNetDecoder.Decode(levels, padded, padded, MinScore, NmsThreshold, TopK);
     }
 
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        foreach (var bag in _pool.Values)
-            while (bag.TryTake(out var detector))
-                detector.Dispose();
-    }
+    public void Dispose() => _session.Dispose();
 }

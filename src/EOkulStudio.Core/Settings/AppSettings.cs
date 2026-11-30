@@ -9,7 +9,7 @@ public sealed record WindowPlacement(double Left, double Top, double Width, doub
 public sealed record AppSettings
 {
     public const int MaxRecentFolders = 8;
-    public const string DefaultMattingModel = "modnet";
+    public const string DefaultMattingModel = "birefnet-lite";
 
     public bool AutoStart { get; init; } = true;
     public bool IncludeSubfolders { get; init; } = true;

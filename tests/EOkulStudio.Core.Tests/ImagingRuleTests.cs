@@ -332,16 +332,6 @@ public class RoiPlannerTests
         RoiPlanner.WorkingScale(684).Should().Be(1);
         RoiPlanner.WorkingScale(1368).Should().Be(0.5);
     }
-
-    [Theory]
-    [InlineData(1000, 1000, 512, 512)]
-    [InlineData(1500, 1000, 768, 512)]
-    [InlineData(1000, 1400, 512, 704)]
-    [InlineData(1001, 1000, 512, 512)]
-    public void Model_input_has_a_512_short_side_in_multiples_of_32(int w, int h, int expectedW, int expectedH)
-    {
-        ModelInput.MattingSize(w, h).Should().Be((expectedW, expectedH));
-    }
 }
 
 public class ImageMatrixTests
@@ -410,5 +400,93 @@ public class PipelineOptionTests
     public void Cores_are_shared_between_photos_and_model_threads(int cores, int? requested, int workers, int threads)
     {
         ProcessingResources.For(cores, requested).Should().Be(new ProcessingResources(workers, threads));
+    }
+}
+
+public class YuNetDecoderTests
+{
+    private static YuNetLevel Level(int stride, int size, params (int Column, int Row, float Score, float Shift, float Side)[] faces)
+    {
+        var columns = size / stride;
+        var cells = columns * columns;
+        var level = new YuNetLevel(
+            stride, new float[cells], new float[cells], new float[4 * cells], new float[10 * cells]);
+        foreach (var (column, row, score, shift, side) in faces)
+        {
+            var cell = row * columns + column;
+            level.Class[cell] = score;
+            level.Objectness[cell] = score;
+            level.Boxes[4 * cell] = shift;
+            level.Boxes[4 * cell + 1] = shift;
+            level.Boxes[4 * cell + 2] = MathF.Log(side / stride);
+            level.Boxes[4 * cell + 3] = MathF.Log(side / stride);
+            for (var p = 0; p < 5; p++)
+            {
+                level.Points[10 * cell + 2 * p] = p;
+                level.Points[10 * cell + 2 * p + 1] = -p;
+            }
+        }
+        return level;
+    }
+
+    private static IReadOnlyList<DetectedFace> Decode(params YuNetLevel[] levels) =>
+        YuNetDecoder.Decode(levels, 64, 64, 0.3f, 0.3f, 100);
+
+    [Fact]
+    public void A_cell_becomes_a_box_and_five_points_in_input_pixels()
+    {
+        var faces = Decode(Level(8, 64, (3, 2, 0.81f, 0.5f, 16)));
+
+        faces.Should().HaveCount(1);
+        var face = faces[0];
+
+        face.Score.Should().BeApproximately(0.81f, 1e-6f);
+        // Merkez: (3 + 0,5) * 8 = 28; (2 + 0,5) * 8 = 20; kenar 16.
+        face.Box.Left.Should().BeApproximately(20, 1e-4);
+        face.Box.Top.Should().BeApproximately(12, 1e-4);
+        face.Box.Width.Should().BeApproximately(16, 1e-4);
+        face.Box.Height.Should().BeApproximately(16, 1e-4);
+        face.Points.Should().HaveCount(5);
+        face.Points[2].Should().Be(new PointD(40, 0));
+    }
+
+    [Fact]
+    public void Weak_cells_are_ignored_and_the_score_joins_both_outputs()
+    {
+        var level = Level(16, 64, (0, 0, 0.9f, 0, 20), (2, 2, 0.29f, 0, 20));
+        level.Objectness[0] = 0.4f;
+
+        var faces = Decode(level);
+
+        faces.Should().HaveCount(1);
+        faces[0].Score.Should().BeApproximately(MathF.Sqrt(0.9f * 0.4f), 1e-6f);
+    }
+
+    [Fact]
+    public void Overlapping_boxes_keep_only_the_most_certain_one_across_levels()
+    {
+        var faces = Decode(
+            Level(8, 64, (2, 2, 0.6f, 0, 24), (6, 6, 0.5f, 0, 10)),
+            Level(16, 64, (1, 1, 0.95f, 0, 24)));
+
+        faces.Select(f => Math.Round(f.Score, 2)).Should().Equal(0.95, 0.5);
+    }
+
+    [Fact]
+    public void Only_the_best_candidates_are_considered()
+    {
+        var level = Level(8, 64, (0, 0, 0.5f, 0, 8), (4, 0, 0.9f, 0, 8), (0, 4, 0.7f, 0, 8));
+
+        var faces = YuNetDecoder.Decode([level], 64, 64, 0.3f, 0.3f, 2);
+
+        faces.Select(f => Math.Round(f.Score, 2)).Should().Equal(0.9, 0.7);
+    }
+
+    [Fact]
+    public void An_output_of_the_wrong_size_is_rejected()
+    {
+        var decode = () => YuNetDecoder.Decode([Level(8, 32)], 64, 64, 0.3f, 0.3f, 100);
+
+        decode.Should().Throw<InvalidDataException>();
     }
 }

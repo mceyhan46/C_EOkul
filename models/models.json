@@ -1,22 +1,23 @@
 [
   {
-    "file": "modnet_photographic.onnx",
-    "url": "https://github.com/yakhyo/modnet/releases/download/weights/modnet_photographic.onnx",
-    "sha256": "5069a5e306b9f5e9f4f2b0360264c9f8ea13b257c7c39943c7cf6a2ec3a102ae",
-    "license": "Apache-2.0",
-    "source": "ZHKKKe/MODNet agirliklarinin ucuncu taraf (yakhyo/modnet) ONNX donusumu"
+    "file": "birefnet_lite_512.onnx",
+    "sha256": "86ec431485299061d99a62851073c0f50c052a7be5320749b87009c7c7590078",
+    "license": "MIT",
+    "source": "ZhengPeng7/BiRefNet resmi lite agirliklari (surum v1); scripts/birefnet-donustur.py ile 512 girisli ONNX'e cevrilir",
+    "script": "scripts/birefnet-donustur.py (Python 3.13; paketler scripts/birefnet-gereksinimler.txt)"
   },
   {
-    "file": "face_detection_yunet_2023mar.onnx",
-    "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
-    "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    "file": "face_detection_yunet_2026may.onnx",
+    "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx",
+    "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",
     "license": "MIT",
-    "source": "opencv/opencv_zoo (resmi)"
+    "source": "opencv/opencv_zoo (resmi); 2023mar ile ayni agirliklar, her giris boyutunu kabul eder"
   },
   {
     "file": "face_landmarks_v2.onnx",
     "sha256": "050a905c2f4dfadc8bc6783eabe72dc342caaeba6ec3d3d39b3f2e926a26adc7",
     "license": "Apache-2.0",
-    "source": "Google MediaPipe Face Landmarker resmi paketi (Face Mesh V2); scripts/yuz-noktasi-donustur.py ile ONNX'e cevrilir"
+    "source": "Google MediaPipe Face Landmarker resmi paketi (Face Mesh V2); scripts/yuz-noktasi-donustur.py ile ONNX'e cevrilir",
+    "script": "scripts/yuz-noktasi-donustur.py (Python 3.12; paketler scripts/yuz-noktasi-gereksinimler.txt)"
   }
 ]

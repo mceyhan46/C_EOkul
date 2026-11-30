@@ -59,11 +59,11 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         NativeRuntime.PreloadVcRuntime(baseDirectory);
         var store = ModelStore.InDirectory(baseDirectory);
         var face = store.Load(ModelStore.FaceFile);
-        var matting = new ModnetModel(store.Load(ModelStore.MattingFile), modelThreads);
+        var matting = new BiRefNetModel(store.Load(ModelStore.MattingFile));
         var landmarks = new FaceLandmarker(store.Load(ModelStore.LandmarkFile), modelThreads);
         Cv2.SetNumThreads(Math.Max(1, modelThreads));
         return new PhotoPipeline(
-            new FaceDetector(face.Path), matting, $"{matting.Id} {face.Id} {landmarks.Id}", inspector, landmarks);
+            new FaceDetector(face, modelThreads), matting, $"{matting.Id} {face.Id} {landmarks.Id}", inspector, landmarks);
     }
 
     public PipelineResult Process(

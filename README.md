@@ -2,7 +2,7 @@
 
 Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüştürecek çevrimdışı Windows uygulaması.
 
-**Durum:** Aşama 3 (arayüz) tamamlandı, deneme bekliyor. Kurulum paketi henüz yok. Arka plan temizleme kalitesi için [iyileştirme planı](docs/arka-plan-plani.md) onay bekliyor.
+**Durum:** Aşama 3 (arayüz) tamamlandı, deneme bekliyor. Kurulum paketi henüz yok. Arka plan modeli BiRefNet lite oldu ve paket küçültüldü; deneme bekliyor.
 
 - Raporlar: [Aşama 0](docs/asama0-rapor.md) · [Aşama 1](docs/asama1-rapor.md) · [Aşama 2](docs/asama2-rapor.md) · [Aşama 3](docs/asama3-rapor.md)
 - Windows 11 uyumluluk testi: [docs/asama0-windows11-testi.md](docs/asama0-windows11-testi.md)
@@ -17,7 +17,11 @@ Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüşt
 | `src/EOkulStudio.App` | WPF arayüzü |
 | `src/EOkulStudio.Cli` | Arayüzsüz toplu işlem aracı (`eokul-cli`) |
 | `tests` | xUnit testleri |
-| `spike/Spike` | Aşama 0 deneme programı |
+
+## Çalıştırmak için
+Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulur ([indirme sayfası](https://dotnet.microsoft.com/download/dotnet/10.0)). Programın çalışması için internet gerekmez. Paket, exe ile yanındaki DLL'ler ve `models` klasöründen oluşur; birlikte kalmalıdır.
+
+Arka plan temizleme fotoğraf başına yaklaşık 1 GB bellek kullanır; fotoğraflar bu adımda sıraya girer.
 
 ## Uygulama
 `EOkulFotoStudio.exe`: klasör veya fotoğraf seçin (sürükle-bırak da olur). Sonuçlar ekranda denetlenir, gerekirse kırpma elle düzeltilir.
@@ -30,15 +34,22 @@ eokul-cli.exe "D:\Fotograflar" --karsilastirma "D:\Denetim"
 Çıktılar her klasörün içindeki `E_Okul` klasörüne yazılır; asıl dosyalar değiştirilmez. Karşılaştırma görsellerinde öğrenci yüzleri bulunur; işiniz bitince silin.
 
 ## Derleme (Windows, .NET 10 SDK)
-Yüz noktası modeli indirilmez, resmî MediaPipe paketinden üretilir (Python 3.12, bir kez):
-```powershell
-python -m pip install -r scripts/yuz-noktasi-gereksinimler.txt
-python scripts/yuz-noktasi-donustur.py models/face_landmarks_v2.onnx
-```
-Bu iki komut yalnız derleme sunucusunda (Linux) denendi. Windows'ta üretilen dosyanın özeti tutmazsa CI'daki `yuz-noktasi-modeli` paketini `models` klasörüne açın.
+Üç dosya depoda tutulmaz; bir kez hazırlanır. En kolayı CI çalışmasının paketlerini (`yuz-noktasi-modeli`, `arka-plan-modeli` → `models`; `opencv-yerel` → `native\win-x64`) indirip açmaktır. Kendiniz üretmek isterseniz:
 
 ```powershell
-./scripts/indir-modeller.ps1   # diğer modelleri indirir; hepsini SHA-256 ile doğrular (depoda tutulmaz)
+# Yüz noktası modeli (Python 3.12)
+python -m pip install -r scripts/yuz-noktasi-gereksinimler.txt
+python scripts/yuz-noktasi-donustur.py models/face_landmarks_v2.onnx
+# Arka plan modeli (Python 3.13)
+python -m pip install -r scripts/birefnet-gereksinimler.txt
+python scripts/birefnet-donustur.py models/birefnet_lite_512.onnx
+# Küçük OpenCV (Visual Studio C++ araçları, CMake, NASM)
+./scripts/opencv-derle.ps1
+```
+Model çevirme komutları yalnız Linux'ta denendi; Windows'ta üretilen dosyanın özeti tutmayabilir.
+
+```powershell
+./scripts/indir-modeller.ps1   # diğer modelleri indirir; hepsini SHA-256 ile doğrular
 ./scripts/vc-dosyalari.ps1     # Visual C++ DLL'lerini hazırlar (Visual Studio gerekir)
 dotnet build EOkulStudio.sln -c Release -p:Platform=x64
 dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64
@@ -47,7 +58,7 @@ dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64
 ## Modeller
 | Model | İş | Lisans |
 |---|---|---|
-| MODNet (photographic) | Arka plan maskesi | Apache-2.0 |
+| BiRefNet lite (512 giriş) | Arka plan maskesi | MIT |
 | YuNet | Yüz bulma | MIT |
 | MediaPipe Face Mesh V2 | Baş eğimi | Apache-2.0 |
 

@@ -5,8 +5,8 @@
   <ItemGroup>
     <!-- Görüntü işleme -->
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
-    <PackageVersion Include="OpenCvSharp4" Version="4.13.0.20261107" />
-    <PackageVersion Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107" />
+    <!-- Yerel OpenCV paketten gelmez: scripts/opencv-derle.ps1 aynı sürümden derler. -->
+    <PackageVersion Include="OpenCvSharp4" Version="4.14.0.20261127" />
     <!-- Uygulama -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
