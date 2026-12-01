@@ -176,7 +176,18 @@ internal sealed class TestStudio : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        // Arka planda süren küçük resim okuması bitene kadar silme birkaç kez denenir.
+        for (var attempt = 1; Directory.Exists(_root); attempt++)
+        {
+            try
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+            catch (IOException) when (attempt < 40)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }
 

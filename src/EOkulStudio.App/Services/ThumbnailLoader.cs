@@ -35,9 +35,9 @@ public sealed class ThumbnailLoader(StudioProvider studio, Action<string, Except
                 var image = await Task.Run(() =>
                 {
                     if (!File.Exists(path)) return null;
-                    using var stream = SourceFiles.OpenRead(path);
                     using var content = new MemoryStream();
-                    stream.CopyTo(content);
+                    // Dosya çözülmeden kapatılır: açık kalırsa çıktının üzerine yazılamaz.
+                    using (var stream = SourceFiles.OpenRead(path)) stream.CopyTo(content);
                     return service.Thumbnail(content.ToArray(), side);
                 });
                 if (image is not null) CacheFor(side).Set((path, side), image);
