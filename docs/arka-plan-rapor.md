@@ -1,6 +1,6 @@
 # Arka plan modeli ve paket raporu (30.11.2026, güncelleme 01.12.2026)
 
-Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46614992280) (`d935156`)
+Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46619489779) (`56fece1`)
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
 
@@ -122,7 +122,7 @@ Karşılaştırma aracı, "Kenar: Doğal / Keskin" ayarı, silgi fırçası, kur
 
 ## Deneme
 1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) kurun.
-2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46614992280) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
+2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46619489779) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
 3. `EOkulFotoStudio.exe` dosyasını çalıştırın. İmzasız olduğundan Windows uyarabilir.
 4. Sorunlu fotoğrafların **kopyasıyla** deneyin (siyah giysi, başörtüsü, dağınık saç). Kopyada `E_Okul` klasörü varsa silin, yoksa "atla" nedeniyle yeniden üretilmez.
 5. Sonuç ekranında "Tümünün Arka Planını Temizle"ye basıp saç, başörtüsü ve omuz kenarlarına bakın; bir fotoğrafta "Geri Al"ı da deneyin.
