@@ -4,6 +4,20 @@ Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
 
+## Güncelleme 3 (01.12.2026): saç teli için dar bölge ve matting modeli
+
+**Sorun.** Model, kırpılacak alanın yaklaşık 2,6 katı genişlikte bölgeyi görüyordu (modelin piksellerinin yaklaşık %19'u kırpılacak yere düşüyordu) ve bölge ayrıca küçültülüyordu. İnce saç telleri bu yüzden kayboluyordu.
+
+**Yapılan.**
+- Model artık kırpılacak alanın **dar kare bölgesini** (çevresinde %6 pay) tam çözünürlükte görür (`RoiPlanner.Tight`); bölge ancak 1024 pikseli aşarsa küçültülür. Baş tepesi henüz ölçülmediği ilk geçişte yüzün 1 birim üstü de bölgeye katılır. Yüz bu bölgede görünmezse eski geniş bölgeye dönülür.
+- Arka plan temizlenecekse maske, kesinleşen kırpmanın dar bölgesinde **bir kez daha** çıkarılır (`PhotoPipeline.Refine`). Kırpma iki seçenekte aynı kalır. Temizleme kapalıyken model yine bir kez çalışır (baş tepesini ölçmek için).
+- Model: BiRefNet_lite-matting (MIT; saç teli/matting verisiyle eğitilmiş; sabit sürüm 99c33412…, ağırlık sha256 ce8bcfc0…). Mimari genel lite ile aynı, `birefnet_lite_matting_1024.onnx` sha256 b1e551d7…
+- Düzeyler 0,02/0,96; kişiye bağlı bölge, teller için 0,15 eşiğiyle bulunur (baş tepesi yine 0,5'ten ölçülür).
+
+**Ölçüm (yapay sahne, Linux; bilinen tel saydamlığı).** Dar bölge arka plan artığını yaklaşık yarıya indirdi (0,0216 → 0,0123 genel modelde); ikinci geçiş tel değerini yükseltti. Yapay ölçüt matting modelini üstün göstermedi (ground truth genel modelden türetildiği için taraflıdır). Gerçek saçta büyütülmüş görüntüde matting modeli ince, yumuşak telleri korudu; genel model sert kenar verdi.
+
+**Doğrulanamayanlar.** Başörtülü/koyu giysili gerçek öğrenci fotoğrafları; i3-10100F'de süre. 133×171 çıktıda ince teller ancak yumuşak bir kenar olarak görünebilir.
+
 ## Güncelleme 2 (01.12.2026): model 1024 girişe geçti
 İsteğiniz üzerine BiRefNet lite 512 yerine **1024** kullanılıyor (aynı ağırlıklar, aynı MIT lisansı). Hedef bilgisayar: Core i3-10100F, 8 GB.
 
