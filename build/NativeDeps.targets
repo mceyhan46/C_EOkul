@@ -12,7 +12,7 @@
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
-    <ModelDosyasi Include="birefnet_lite_1024.onnx;face_detection_yunet_2026may.onnx;face_landmarks_v2.onnx" />
+    <ModelDosyasi Include="birefnet_lite_matting_1024.onnx;face_detection_yunet_2026may.onnx;face_landmarks_v2.onnx" />
   </ItemGroup>
   <Target Name="ModelDosyalariniDenetle" BeforeTargets="PrepareForPublish">
     <Error Condition="!Exists('$(MSBuildThisFileDirectory)..\models\%(ModelDosyasi.Identity)')"

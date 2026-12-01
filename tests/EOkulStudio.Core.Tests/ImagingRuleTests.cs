@@ -208,6 +208,21 @@ public class MatteAnalysisTests
     }
 
     [Fact]
+    public void Soft_threshold_joins_faint_strands_to_the_person()
+    {
+        var alpha = Mask(100, 100, (30, 30, 40, 70));
+        for (var y = 10; y < 30; y++) alpha[y * 100 + 50] = 0.3f; // gövdeye bağlı soluk tel
+
+        var strict = MatteAnalysis.FindPerson(alpha, 100, 100, new PointD(50, 50), 30, 0)!;
+        var soft = MatteAnalysis.FindPerson(
+            alpha, 100, 100, new PointD(50, 50), 30, 0, MatteAnalysis.SoftThreshold)!;
+
+        strict.Mask[15 * 100 + 50].Should().Be(0);
+        soft.Mask[15 * 100 + 50].Should().Be(255);
+        strict.HeadTop!.Value.Y.Should().Be(30);
+    }
+
+    [Fact]
     public void Head_top_ignores_pixels_far_from_the_face_axis()
     {
         // Yana kaldırılmış el, başın üstünden yüksekte olsa da baş tepesi sayılmaz.
@@ -332,6 +347,43 @@ public class RoiPlannerTests
         union.Should().Be(new PixelRect(0, 0, 15, 25));
         union.Contains(new PixelRect(5, 20, 10, 5)).Should().BeTrue();
         union.Contains(new PixelRect(10, 20, 10, 5)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Tight_region_is_a_square_hugging_the_crop()
+    {
+        var crop = new RotatedCrop(1000, 800, 500, 643, 0);
+
+        var roi = RoiPlanner.Tight(crop, 3000, 3000);
+
+        roi.Contains(RoiPlanner.CropBounds(crop, 3000, 3000)).Should().BeTrue();
+        roi.Width.Should().BeInRange(720, 725);
+        roi.Height.Should().BeInRange(720, 725);
+        RoiPlanner.Compute(Face, crop, 3000, 3000).Contains(roi).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Tight_region_reaches_the_top_limit_and_stays_inside_the_image()
+    {
+        var crop = new RotatedCrop(1000, 800, 500, 643, 0);
+
+        var roomy = RoiPlanner.Tight(crop, 3000, 3000, topLimit: 300);
+
+        roomy.Y.Should().Be(300);
+        roomy.Height.Should().BeGreaterThan(RoiPlanner.Tight(crop, 3000, 3000).Height);
+        var clipped = RoiPlanner.Tight(crop, 1100, 900, topLimit: -50);
+        clipped.X.Should().BeGreaterThanOrEqualTo(0);
+        clipped.Y.Should().Be(0);
+        clipped.Right.Should().BeLessThanOrEqualTo(1100);
+        clipped.Bottom.Should().BeLessThanOrEqualTo(900);
+    }
+
+    [Fact]
+    public void Matte_scale_shrinks_only_regions_larger_than_the_model_input()
+    {
+        RoiPlanner.MatteScale(new PixelRect(0, 0, 600, 700)).Should().Be(1);
+        RoiPlanner.MatteScale(new PixelRect(0, 0, 1024, 900)).Should().Be(1);
+        RoiPlanner.MatteScale(new PixelRect(0, 0, 2048, 1500)).Should().Be(0.5);
     }
 
     [Fact]

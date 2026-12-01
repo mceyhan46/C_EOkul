@@ -25,6 +25,12 @@ public static class MatteAnalysis
     /// <summary>Kişi eşiği.</summary>
     public const float Threshold = 0.5f;
 
+    /// <summary>
+    /// Saç telleri gibi yarı saydam kenarları kişiye bağlamak için kullanılan düşük eşik: teller kesin kişi
+    /// pikseline bağlıdır ama kendileri 0,5'e ulaşmaz.
+    /// </summary>
+    public const float SoftThreshold = 0.15f;
+
     private const int EdgeColumns = 5;
 
     /// <summary>Yüz kutusunun iç bölümünde (%20–%80) maskenin ortalaması.</summary>
@@ -52,15 +58,17 @@ public static class MatteAnalysis
     /// <param name="faceCenter">Yüz kutusunun merkezi (maske koordinatı).</param>
     /// <param name="faceWidth">Yüz kutusunun genişliği (maske pikseli).</param>
     /// <param name="rollDegrees">Baş eğimi; "yukarı" yönü buna göre belirlenir.</param>
+    /// <param name="threshold">Bir pikselin kişiye katılması için en düşük maske değeri.</param>
     /// <returns>Yüz merkezi kişi bölgesinde değilse null.</returns>
     public static PersonRegion? FindPerson(
-        ReadOnlySpan<float> alpha, int width, int height, PointD faceCenter, double faceWidth, double rollDegrees)
+        ReadOnlySpan<float> alpha, int width, int height, PointD faceCenter, double faceWidth, double rollDegrees,
+        float threshold = Threshold)
     {
         CheckSize(alpha.Length, width, height);
         var seedX = Math.Clamp((int)faceCenter.X, 0, width - 1);
         var seedY = Math.Clamp((int)faceCenter.Y, 0, height - 1);
         var seed = seedY * width + seedX;
-        if (!(alpha[seed] >= Threshold)) return null;
+        if (!(alpha[seed] >= threshold)) return null;
 
         var mask = new byte[alpha.Length];
         var pending = new Stack<int>();
@@ -96,7 +104,7 @@ public static class MatteAnalysis
                 for (var nx = Math.Max(0, x - 1); nx <= Math.Min(width - 1, x + 1); nx++)
                 {
                     var next = ny * width + nx;
-                    if (mask[next] != 0 || !(alpha[next] >= Threshold)) continue;
+                    if (mask[next] != 0 || !(alpha[next] >= threshold)) continue;
                     mask[next] = 255;
                     pending.Push(next);
                 }

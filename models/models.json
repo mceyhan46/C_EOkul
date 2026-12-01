@@ -1,9 +1,9 @@
 [
   {
-    "file": "birefnet_lite_1024.onnx",
-    "sha256": "56ace68d4b516a3f77f5735fb2ed9768b7487e2363d6982240f60254d86f5aa9",
+    "file": "birefnet_lite_matting_1024.onnx",
+    "sha256": "b1e551d73404a06ce33eff5a48a22ee76cee0e1fbf2c2a9ebbcda614020781ab",
     "license": "MIT",
-    "source": "ZhengPeng7/BiRefNet resmi lite agirliklari (surum v1); scripts/birefnet-donustur.py ile 1024 girisli ONNX'e cevrilir",
+    "source": "ZhengPeng7/BiRefNet_lite-matting (Hugging Face, MIT, surum 99c33412e3f58e1f33187abdc8c435c645243690, saç teli/matting icin egitilmis); scripts/birefnet-donustur.py ile 1024 girisli ONNX'e cevrilir",
     "script": "scripts/birefnet-donustur.py (Python 3.13; paketler scripts/birefnet-gereksinimler.txt)"
   },
   {

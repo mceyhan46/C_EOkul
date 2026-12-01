@@ -21,7 +21,15 @@ internal sealed class EditSession : IEditSession
     /// <summary>Önizlemede yeniden kullanılacak maskenin en az çözünürlüğü (gerekenin oranı).</summary>
     private const double PreviewDetail = 0.7;
 
-    private sealed record Auto(FaceData Face, Matte? Matte, CropPlan Plan);
+    /// <summary>Programın kendi kırpması. Maske önce saç tepesini ölçen bölgededir; temizleme istenince bir kez
+    /// kırpılacak alanın dar bölgesinde yenilenir.</summary>
+    private sealed class Auto(FaceData face, Matte? matte, CropPlan plan)
+    {
+        public FaceData Face { get; } = face;
+        public Matte? Matte { get; set; } = matte;
+        public CropPlan Plan { get; } = plan;
+        public bool Refined { get; set; }
+    }
 
     private sealed record Cached(int Face, Matte Matte, Mat Composite) : IDisposable
     {
@@ -94,9 +102,9 @@ internal sealed class EditSession : IEditSession
 
         if (FindAuto(crop) is { } auto)
         {
-            if (auto.Matte is null) return null;
-            using var composite = Composite(auto.Face, auto.Matte);
-            return Output(composite, auto.Matte.Region, crop);
+            if (Cleaned(auto, cancellationToken) is not { } autoMatte) return null;
+            using var composite = Composite(auto.Face, autoMatte);
+            return Output(composite, autoMatte.Region, crop);
         }
 
         var (index, face) = Choose(crop, cancellationToken);
@@ -129,10 +137,10 @@ internal sealed class EditSession : IEditSession
         {
             if (!RemoveBackground)
                 return PhotoPipeline.RenderOriginal(_image, auto.Plan, Current, cancellationToken);
-            return auto.Matte is null
+            return Cleaned(auto, cancellationToken) is not { } autoMatte
                 ? new PipelineResult(null, [IssueCode.BackgroundFailed], crop)
                 : _pipeline.RenderCleaned(
-                    _image, Name, auto.Face, auto.Matte, auto.Plan, Current, cancellationToken);
+                    _image, Name, auto.Face, autoMatte, auto.Plan, Current, cancellationToken);
         }
 
         var overflow = crop.OverflowOutside(Width, Height);
@@ -148,6 +156,20 @@ internal sealed class EditSession : IEditSession
         return matte is null
             ? new PipelineResult(null, [IssueCode.BackgroundFailed], crop)
             : _pipeline.RenderCleaned(_image, Name, face, matte, manual, Current, cancellationToken);
+    }
+
+    private Matte? Cleaned(Auto auto, CancellationToken cancellationToken)
+    {
+        if (!auto.Refined && auto.Matte is not null)
+        {
+            if (_pipeline.Refine(_image, auto.Face, auto.Matte, auto.Plan.Crop, cancellationToken) is { } refined)
+            {
+                auto.Matte.Dispose();
+                auto.Matte = refined;
+            }
+            auto.Refined = true;
+        }
+        return auto.Matte;
     }
 
     private Auto? FindAuto(RotatedCrop crop) => _auto.Values.FirstOrDefault(a => a.Plan.Crop == crop);
@@ -170,7 +192,7 @@ internal sealed class EditSession : IEditSession
     private bool Usable(Cached cached, int face, RotatedCrop crop) =>
         cached.Face == face
         && cached.Matte.Region.Contains(RoiPlanner.CropBounds(crop, Width, Height))
-        && cached.Matte.ScaleY >= PreviewDetail * RoiPlanner.WorkingScale(crop.Height);
+        && cached.Matte.ScaleY >= PreviewDetail * RoiPlanner.MatteScale(RoiPlanner.Tight(crop, Width, Height));
 
     private static Mat Composite(FaceData face, Matte matte) =>
         Compositor.OnWhite(matte.Image, matte.Alpha, CropGeometry.FaceUnit(face.Box) * matte.ScaleX);

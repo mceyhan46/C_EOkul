@@ -29,6 +29,9 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     /// <summary>Karşılaştırma görsellerinin hedef boyuta oranı.</summary>
     private const int InspectionScale = 3;
 
+    /// <summary>Saç tepesi ölçülmeden önce yüzün üstünde maskeye katılan boşluk (yüz birimi).</summary>
+    private const double HeadroomUnits = 1.0;
+
     private static readonly Scalar White = Scalar.All(255);
     private static readonly Scalar Dark = new(60, 40, 30);
 
@@ -102,9 +105,15 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
             // Maske, arka plan temizlenmeyecekse de baş tepesini (saç, başörtüsü) ölçmek için çıkarılır: iki
             // seçenekte kırpma aynıdır.
             Enter(PipelineStage.RemovingBackground);
-            var (matte, plan) = PlanFace(image, face, options.Crop.Normalized(), cancellationToken);
-            using (matte)
+            var (measured, plan) = PlanFace(image, face, options.Crop.Normalized(), cancellationToken);
+            using (measured)
             {
+                // Temizleme için maske, kırpılacak alanın tam çözünürlüklü dar bölgesinde yeniden çıkarılır.
+                using var refined = options.RemoveBackground
+                    ? Refine(image, face, measured, plan.Crop, cancellationToken)
+                    : null;
+                var matte = refined ?? measured;
+
                 Enter(PipelineStage.Rendering);
                 if (!options.RemoveBackground) return RenderOriginal(image, plan, options, cancellationToken);
                 return matte is null
@@ -175,7 +184,7 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         Mat image, FaceData face, CropRules rules, CancellationToken cancellationToken)
     {
         var provisional = CropPlanner.Plan(face, null, image.Width, image.Height, rules);
-        var matte = FindMatte(image, face, provisional.Crop, cancellationToken);
+        var matte = FindMatte(image, face, provisional.Crop, cancellationToken, headroom: true);
         if (matte is null) return (null, provisional);
 
         try
@@ -186,8 +195,8 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
             var needed = RoiPlanner.CropBounds(plan.Crop, image.Width, image.Height);
             if (!matte.Region.Contains(needed))
             {
-                var again = Matting.Compute(_matting, image, face, matte.Region.Union(needed),
-                    RoiPlanner.WorkingScale(plan.Crop.Height), cancellationToken);
+                var wider = matte.Region.Union(needed);
+                var again = Matting.Compute(_matting, image, face, wider, RoiPlanner.MatteScale(wider), cancellationToken);
                 if (again is not null)
                 {
                     matte.Dispose();
@@ -204,16 +213,36 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         }
     }
 
-    internal Matte? FindMatte(Mat image, FaceData face, RotatedCrop crop, CancellationToken cancellationToken)
+    /// <param name="headroom">Kırpma geçiciyse (saç tepesi henüz ölçülmediyse) yüzün üstüne boşluk bırakılır.</param>
+    internal Matte? FindMatte(
+        Mat image, FaceData face, RotatedCrop crop, CancellationToken cancellationToken, bool headroom = false)
     {
-        var scale = RoiPlanner.WorkingScale(crop.Height);
-        foreach (var wide in (bool[])[false, true])
+        // Önce dar bölge (kırpılacak alan tam çözünürlükte); model yüzü göremezse geniş bölge.
+        double? topLimit = headroom ? face.Box.Top - HeadroomUnits * CropGeometry.FaceUnit(face.Box) : null;
+        PixelRect[] regions =
+        [
+            RoiPlanner.Tight(crop, image.Width, image.Height, topLimit),
+            RoiPlanner.Compute(face.Box, crop, image.Width, image.Height, wide: true),
+        ];
+        foreach (var region in regions)
         {
-            var region = RoiPlanner.Compute(face.Box, crop, image.Width, image.Height, wide);
-            var matte = Matting.Compute(_matting, image, face, region, scale, cancellationToken);
+            var matte = Matting.Compute(_matting, image, face, region, RoiPlanner.MatteScale(region), cancellationToken);
             if (matte is not null) return matte;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Kesinleşen kırpma için maskeyi, ilk (saç tepesini ölçen) bölge bundan geniş ya da yüksek kalıyorsa dar
+    /// bölgede yeniden çıkarır. Yeni maske çıkmazsa eski kalır; o zaman null döner.
+    /// </summary>
+    internal Matte? Refine(
+        Mat image, FaceData face, Matte? measured, RotatedCrop crop, CancellationToken cancellationToken)
+    {
+        if (measured is null) return null;
+        var region = RoiPlanner.Tight(crop, image.Width, image.Height);
+        if (region == measured.Region) return null;
+        return Matting.Compute(_matting, image, face, region, RoiPlanner.MatteScale(region), cancellationToken);
     }
 
     /// <summary>Arka plan olduğu gibi kalır.</summary>

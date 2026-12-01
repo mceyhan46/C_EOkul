@@ -26,6 +26,12 @@ public static class RoiPlanner
 
     private const double CropMargin = 0.1;
 
+    /// <summary>Dar bölgede kırpma alanının çevresindeki pay (kırpma boyutunun oranı).</summary>
+    private const double TightMargin = 0.06;
+
+    /// <summary>Modelin giriş kenarı: bölge bundan büyükse küçültülür, küçükse olduğu gibi kalır.</summary>
+    public const int ModelSide = 1024;
+
     /// <summary>
     /// Kırpma alanını, omuzları ve saçı içeren bölge. Dar bölgede model yüzü arka plan sanabildiği için
     /// <paramref name="wide"/> ile daha geniş bir bölge istenebilir.
@@ -43,6 +49,25 @@ public static class RoiPlanner
             new RectD(centerX - side, face.Top - above, 2 * side, above + face.Height + below),
             sourceWidth, sourceHeight);
     }
+
+    /// <summary>
+    /// Arka plan modeline verilecek dar kare bölge: kırpma alanı ve küçük bir pay. Model bütün girişini bu alana
+    /// harcar; bölge ne kadar darsa kırpılacak yer o kadar büyük (saç telleri o kadar ayrıntılı) işlenir.
+    /// </summary>
+    /// <param name="topLimit">Bölgenin en az ulaşması gereken üst sınır (kaynak y'si): kırpma henüz saç tepesini
+    /// bilmiyorsa yüzün üstündeki boşluk için verilir.</param>
+    public static PixelRect Tight(RotatedCrop crop, int sourceWidth, int sourceHeight, double? topLimit = null)
+    {
+        var bounds = Bounds(crop, TightMargin);
+        var top = topLimit is { } limit ? Math.Min(bounds.Top, limit) : bounds.Top;
+        var side = Math.Max(bounds.Bottom - top, bounds.Width);
+        var centerX = bounds.Left + bounds.Width / 2;
+        return Clip(new RectD(centerX - side / 2, top, side, side), sourceWidth, sourceHeight);
+    }
+
+    /// <summary>Bölgenin modele verilmeden önce küçültüleceği oran (en çok 1).</summary>
+    public static double MatteScale(PixelRect region) =>
+        Math.Min(1.0, (double)ModelSide / Math.Max(region.Width, region.Height));
 
     /// <summary>Kırpma alanı ve çevresindeki küçük pay: arka plan temizlenmeyecekse yalnız bu bölge gerekir.</summary>
     public static PixelRect Padded(RotatedCrop crop, int sourceWidth, int sourceHeight) =>

@@ -21,7 +21,7 @@ Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüşt
 ## Çalıştırmak için
 Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulur ([indirme sayfası](https://dotnet.microsoft.com/download/dotnet/10.0)). Programın çalışması için internet gerekmez. Paket, exe ile yanındaki DLL'ler ve `models` klasöründen oluşur; birlikte kalmalıdır.
 
-Arka plan modeli (1024 giriş) çalışırken yaklaşık 2 GB bellek kullanılır; fotoğraflar bu adımda sıraya girer. Model, baş tepesini ölçmek için ilk işlemede de çalışır.
+Arka plan modeli (1024 giriş) çalışırken yaklaşık 2 GB bellek kullanılır; fotoğraflar bu adımda sıraya girer. Model, baş tepesini ölçmek için ilk işlemede de çalışır; arka plan temizlenecekse kırpılacak alanın dar bölgesinde bir kez daha çalışır.
 
 ## Uygulama
 `EOkulFotoStudio.exe`: klasör veya fotoğraf seçin (sürükle-bırak da olur). İlk işlemede fotoğraflar yalnız kırpılır; **arka plana dokunulmaz**. Sonuç ekranında:
@@ -50,7 +50,7 @@ python -m pip install -r scripts/yuz-noktasi-gereksinimler.txt
 python scripts/yuz-noktasi-donustur.py models/face_landmarks_v2.onnx
 # Arka plan modeli (Python 3.13)
 python -m pip install -r scripts/birefnet-gereksinimler.txt
-python scripts/birefnet-donustur.py models/birefnet_lite_1024.onnx
+python scripts/birefnet-donustur.py models/birefnet_lite_matting_1024.onnx
 # Küçük OpenCV (Visual Studio C++ araçları, CMake, NASM)
 ./scripts/opencv-derle.ps1
 ```
@@ -66,7 +66,7 @@ dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64
 ## Modeller
 | Model | İş | Lisans |
 |---|---|---|
-| BiRefNet lite (1024 giriş) | Arka plan maskesi | MIT |
+| BiRefNet lite matting (1024 giriş) | Arka plan maskesi (saç telleri) | MIT |
 | YuNet | Yüz bulma | MIT |
 | MediaPipe Face Mesh V2 | Baş eğimi | Apache-2.0 |
 

@@ -31,8 +31,10 @@ internal sealed class Matte : IDisposable
 /// <summary>Model maskesini çalışma çözünürlüğüne getirir ve yalnız yüzün sahibini bırakır.</summary>
 internal static class Matting
 {
-    private const double LevelLow = 0.04;
-    private const double LevelRange = 0.92;
+    // Saç teli için eğitilmiş model arka planda neredeyse 0, kişide neredeyse 1 verir; düzeyler yalnız küçük
+    // gürültüyü keser, ince tellerin yarı saydam değerlerini bozmaz.
+    private const double LevelLow = 0.02;
+    private const double LevelRange = 0.96;
     private const double ReachRadius = 0.08;
 
     /// <returns>Model yüzü kişi olarak göremediyse null.</returns>
@@ -59,8 +61,7 @@ internal static class Matting
             if (MatteAnalysis.FaceCoverage(raw, alpha.Width, alpha.Height, faceBox) < MatteAnalysis.MinFaceCoverage)
                 return null;
 
-            // Düzeyler: (a - 0,04) / 0,92. Model maskesi ayrıca kenar süzgecinden geçirilmez: denemede kenarı
-            // yumuşatıyordu.
+            // Düzeyler: (a - 0,02) / 0,96. Model maskesi ayrıca kenar süzgecinden geçirilmez: kenarı yumuşatır.
             alpha.ConvertTo(alpha, MatType.CV_32FC1, 1.0 / LevelRange, -LevelLow / LevelRange);
             Clamp(alpha);
 
@@ -69,7 +70,11 @@ internal static class Matting
                 values, alpha.Width, alpha.Height, ToWork(face.Box.Center), faceBox.Width, face.RollDegrees);
             if (person is null) return null;
 
-            RemoveOtherRegions(alpha, person.Mask, Math.Max(3, (int)(ReachRadius * faceBox.Width)));
+            // Baş tepesi kesin kişi bölgesinden ölçülür; silme maskesi ise tellerin bağlı olduğu yumuşak bölgedir.
+            var connected = MatteAnalysis.FindPerson(
+                values, alpha.Width, alpha.Height, ToWork(face.Box.Center), faceBox.Width, face.RollDegrees,
+                MatteAnalysis.SoftThreshold) ?? person;
+            RemoveOtherRegions(alpha, connected.Mask, Math.Max(3, (int)(ReachRadius * faceBox.Width)));
 
             PointD? headTop = person.HeadTop is { } top
                 ? new PointD(top.X / scaleX + region.X, top.Y / scaleY + region.Y)

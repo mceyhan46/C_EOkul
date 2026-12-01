@@ -1,8 +1,8 @@
-"""Resmî BiRefNet lite ağırlıklarını (MIT) sabit giriş boyutlu ONNX'e çevirir.
+"""Resmî BiRefNet lite matting ağırlıklarını (MIT) sabit giriş boyutlu ONNX'e çevirir.
 
 Kullanım:
   python scripts/birefnet-donustur.py <çıktı.onnx>
-  python scripts/birefnet-donustur.py <çıktı.onnx> --agirlik <dosya.pth> --kod <klasör>   (indirilmiş dosyalarla)
+  python scripts/birefnet-donustur.py <çıktı.onnx> --agirlik <dosya.pth> --kod <klasör>   (indirilmiş dosyalarla; .pth veya .safetensors)
 
 Hazır yayımlanan ONNX dosyaları kullanılmaz: biçim değiştiren evrişim (deformable convolution) orada onlarca küçük
 işleme açıldığı için bellek tüketimi çok yüksektir. Burada ONNX'in kendi DeformConv işlemi yazılır.
@@ -23,8 +23,10 @@ import numpy as np
 
 REPOSITORY = "https://github.com/ZhengPeng7/BiRefNet"
 COMMIT = "f7079632d681ecf12161fcea8905682934e59e51"
-WEIGHTS_URL = f"{REPOSITORY}/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth"
-WEIGHTS_SHA256 = "6a1e050c6ec2697e5ed268455df544782b023acf8643ab771250979094875ab1"
+# Saç teli (matting) için eğitilmiş lite ağırlıkları; sabit sürüm. Mimari genel lite ile aynıdır (swin_v1_t).
+WEIGHTS_URL = ("https://huggingface.co/ZhengPeng7/BiRefNet_lite-matting/resolve/"
+               "99c33412e3f58e1f33187abdc8c435c645243690/model.safetensors")
+WEIGHTS_SHA256 = "ce8bcfc045e336322c0424a5863dcfb7e9ce8fed0a5fd4d1b2b20adf12d97243"
 # config.py'deki omurga seçim listesinin sonu; "lite" sürüm için 3 yerine 6 (swin_v1_t) seçilir.
 BACKBONE_CHOICE = "'dino_v3_b', 'dino_v3_s_plus', 'dino_v3_s',\n        ][3]"
 SIZE = 1024
@@ -135,7 +137,6 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--agirlik", type=Path)
     parser.add_argument("--kod", type=Path)
-    parser.add_argument("--ozet", default=WEIGHTS_SHA256)
     arguments = parser.parse_args()
 
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
@@ -143,13 +144,13 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         weights = arguments.agirlik
         if not weights:
-            weights = Path(folder) / "birefnet-lite.pth"
+            weights = Path(folder) / "birefnet-lite-matting.safetensors"
             print(f"indiriliyor: {WEIGHTS_URL}")
             urllib.request.urlretrieve(WEIGHTS_URL, weights)
         actual = sha256(weights)
         print(f"ağırlık sha256: {actual} ({weights.stat().st_size} bayt)")
-        if actual != arguments.ozet:
-            sys.exit(f"HATA: ağırlık dosyasının özeti beklenen değil: {arguments.ozet}")
+        if actual != WEIGHTS_SHA256:
+            sys.exit(f"HATA: ağırlık dosyasının özeti beklenen değil: {WEIGHTS_SHA256}")
 
         sys.path.insert(0, str(prepare_code(arguments.kod, Path(folder))))
         import torch
