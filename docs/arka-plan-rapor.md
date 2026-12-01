@@ -1,22 +1,52 @@
 # Arka plan modeli ve paket raporu (30.11.2026, güncelleme 01.12.2026)
 
-Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46574583305) (`77375be`)
+Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46614992280) (`d935156`)
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
 
-## Güncelleme (01.12.2026): arka plan temizleme isteğe bağlı
+## Güncelleme 2 (01.12.2026): model 1024 girişe geçti
+İsteğiniz üzerine BiRefNet lite 512 yerine **1024** kullanılıyor (aynı ağırlıklar, aynı MIT lisansı). Hedef bilgisayar: Core i3-10100F, 8 GB.
+
+| GitHub Windows sunucusu (EPYC 7763, 2 çekirdek / 4 iş parçacığı), 10 örnek dosya | 512 | 1024 |
+|---|---|---|
+| Toplam süre / dosya sayısı (temizlemeden) | 1,59 sn | **5,20 sn** |
+| Toplam süre / dosya sayısı (temizleyerek) | 1,62 sn | 5,24 sn |
+| En yüksek bellek (komut satırı aracı) | ~1,0 GB | **~2,0 GB** |
+| Paket | 55 dosya, 132,8 MB | aynı |
+
+Son derlemede başka bir işlemcide (EPYC 9V74): dosya başına 4,8 sn (temizleyerek 4,5 sn), en yüksek bellek 2,0–2,1 GB.
+
+- **İlk işlem de yavaşladı:** model, baş tepesini ölçmek için temizlemeden de çalışır.
+- **i3-10100F'de süre ve bellek ölçülmedi.** 4 çekirdeği olduğu için sunucudan kısa sürmesini beklerim; bu bir tahmindir. Arayüzlü programın belleği ayrıca ölçülmedi.
+- 8 GB için kendiliğinden aynı anda işlenen fotoğraf sayısı en çok 4'ten **2**'ye indirildi.
+- Bellek ayarları denendi (Linux): belleği çalıştırmalar arasında tutmak süreyi ~%15 kısaltıyor ama en yüksek kullanımı 2,3 GB'den 4,5 GB'ye çıkarıyor; kapalı bırakıldı. Diğer ayarlar belirgin kazanç vermedi.
+- Çevrilen model PyTorch ile aynı sonucu veriyor (ortalama fark 0,000000; en büyük 0,0006) ve Linux'ta yerelde ve CI'da aynı dosya çıktı.
+
+**Kalite (yalnız tek kamu malı portre ve türevleri):**
+- Saç kenarı büyütülünce 1024'te biraz daha keskin. 133×171 boyutunda fark az: 7 temizlenmiş örneğin 6'sında piksellerin en çok %1,3'ü belirgin farklı (32/255'ten fazla), birinde %4,4.
+- O örnekte (kişi küçük) **1024, elde tutulan koyu kaskı tamamen sildi, 512 korumuştu.** Kaskın örttüğü yerde giysi kenarında girinti kaldı. Bu her zaman "daha iyi" değildir; elinde veya önünde koyu eşya olan fotoğraflara bakın.
+- Başörtüsü ve gerçek öğrenci fotoğrafında iyileşme **doğrulanmadı**.
+
+Daha önce temizlenmiş çıktılar kendiliğinden yenilenmez: "Geri Al", sonra "Arka Planı Temizle".
+
+**Seçenek (onayınız olmadan eklenmedi):** ilk işlemde baş tepesi için 512, yalnız "Temizle"de 1024 kullanmak. İlk işlem eski hızına yaklaşır; paket yaklaşık 88 MB büyüyebilir (ağırlıklar paylaştırılırsa daha az; denenmedi).
+
+## Güncelleme 1 (01.12.2026): arka plan temizleme isteğe bağlı
 - İlk işlemede fotoğraf yalnız kırpılır; arka plan olduğu gibi kalır. **e-Okul beyaz fon istiyorsa yüklemeden önce temizleyin.** (Şartname her çıktıda beyaz fon istiyordu; isteğiniz üzerine değişti.)
 - Sonuç ekranı: seçili fotoğraf için "Arka Planı Temizle / Geri Al"; liste altında "Tümünün Arka Planını Temizle" ve "Durdur".
 - Düzeltme ekranı: alt çubukta "Arka planı temizle" kutusu. Komut satırı: `--arka-plan-temizle`.
 - Temizleme ve geri alma elle düzeltilen çerçeveyi korur. Yeni çıktı üretilemezse eskisi kalır.
-- Model ilk işlemede de çalışır: baş tepesi (saç, başörtüsü) ondan ölçülür, iki seçenekte kırpma aynıdır. **Bu yüzden ilk işlem hızlanmadı** (10 örnek: dosya başına 1,59 sn; temizleyerek 1,62 sn).
+- Model ilk işlemede de çalışır: baş tepesi (saç, başörtüsü) ondan ölçülür, iki seçenekte kırpma aynıdır. **Bu yüzden ilk işlem hızlanmadı.**
 - Temizlenmeyen çıktıda kırpma fotoğrafın dışına taşarsa kenar pikselleri uzatılır (beyaz şerit olmaz).
 - Eski sürümün çıktıları "temizlenmiş" sayılır.
 - **Dikkat:** "Çıktı zaten varsa: Üzerine yaz" ayarıyla klasör yeniden işlenirse temizlenen çıktılar temizlenmemiş olarak yeniden yazılır.
 
-Model değerlendirmesi (BiRefNet_HR-matting, InSPyReNet): [plan, 6. bölüm](arka-plan-plani.md). Karar: şimdi geçilmiyor.
+Model değerlendirmesi (BiRefNet_HR-matting, InSPyReNet): [plan, 6. bölüm](arka-plan-plani.md).
 
-## Yapılanlar
+## İlk model değişikliği (30.11.2026)
+Aşağıdaki üç bölümün ölçümleri 512 girişli ilk sürüme aittir.
+
+### Yapılanlar
 | Konu | Önce | Şimdi |
 |---|---|---|
 | Arka plan modeli | MODNet | BiRefNet lite, 512 giriş (MIT) |
@@ -57,15 +87,15 @@ Sapan pikseller çıktıda kare gri/beyaz parça olarak görünüyor.
 **Kanıt zayıf:** denemeler esas olarak tek bir gerçek fotoğrafa ve ondan üretilen türevlere dayanıyor.
 
 ## Doğrulananlar
-- Testler **400 / 400**. Satır kapsamı: Core %99,9 · Imaging %95,9 · Infrastructure %91,8 · Uygulama %75,0.
+- Testler **400 / 400** (1024 ile). Satır kapsamı: Core %99,9 · Imaging %95,9 · Infrastructure %91,8 · Uygulama %75,0.
 - Örnek klasörde temizlenmemiş ve temizlenmiş çıktılar ile ekran görüntüleri gözle denetlendi.
 - Duman testi geçti (OpenCV 4.14.0, ONNX Runtime 1.32.0); eksik Visual C++ DLL yok.
-- Model çevirme: 8 ayrı Windows/Linux işinde (AMD EPYC 7763 ve 9V74, Intel Xeon) ve yerelde birebir aynı dosya.
+- Model çevirme (512 sürümünde): 8 ayrı Windows/Linux işinde (AMD EPYC 7763 ve 9V74, Intel Xeon) ve yerelde birebir aynı dosya. 1024 için: yerel Linux ve bir Linux CI işi.
 
 ### Derlemede bulunup düzeltilen hata
 Çevrilen modelin özeti ilk iki makinede tutmuş, üçüncü derlemede tutmamıştı ("her yerde aynı" sonucuna erken varmıştım). Dışa aktarma sırasındaki katman birleştirmesi işlemciye göre farklı son basamak üretiyordu. Birleştirme kapatıldı; ONNX Runtime bunu yüklerken yapıyor. Çıktı farkı en çok 0,0000005; yükleme yerelde yaklaşık 0,3 sn uzadı.
 
-## Hız ve bellek
+## Hız ve bellek (512 girişli sürüm, 30.11.2026)
 10 dosyalık yapay örnek, 2 fotoğraf aynı anda, GitHub sunucusu (2 çekirdek):
 
 | | Aşama 3 (EPYC 7763) | Şimdi (EPYC 7763) | Şimdi (EPYC 9V74) |
@@ -77,26 +107,27 @@ Sapan pikseller çıktıda kare gri/beyaz parça olarak görünüyor.
 Geçen süreye maske sırası beklemesi dahildir. **Fotoğraf başına ≤1,5 sn hedefi artık sağlanmıyor**; bu, daha iyi maskenin bedeli. İşlemci türleri farklı olduğundan son sütun ilk sütunla doğrudan karşılaştırılmaz.
 
 ## Bilinen sınırlar
-- Koyu giysiyle birleşen, elde tutulan koyu nesneler maskeden düşebiliyor.
+- Koyu giysiyle birleşen veya elde tutulan koyu nesneler maskeden düşebiliyor (1024'te de).
 - Kenar daha keskin; ince saç telleri kaybolabiliyor.
 - `onnxruntime.dll` (19,65 MB) resmî tam dosya. Yalnız kullanılan işlemlerle küçültmek için kaynaktan derlemek gerekir; yapılmadı.
 - `Wpf.Ui.dll` (6,26 MB) küçültülmedi.
 
 ## Doğrulanamayanlar
-- Windows 11; gerçek öğrenci fotoğrafları; okul bilgisayarında süre ve bellek.
+- Windows 11; gerçek öğrenci fotoğrafları; i3-10100F / 8 GB bilgisayarda süre ve bellek.
 - .NET kurulu olmayan temiz bir bilgisayarda uyarı ve kurulum akışı; internetsiz kurulum.
-- Yeni model ve süzgeç için ayrı bir inceleyiciyle kod kontrolü yapılmadı.
+- Model değişiklikleri için ayrı bir inceleyiciyle kod kontrolü yapılmadı.
 
 ## Planda olup yapılmayanlar
 Karşılaştırma aracı, "Kenar: Doğal / Keskin" ayarı, silgi fırçası, kurulum paketi (Aşama 4).
 
 ## Deneme
 1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) kurun.
-2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46574583305) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
+2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46614992280) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
 3. `EOkulFotoStudio.exe` dosyasını çalıştırın. İmzasız olduğundan Windows uyarabilir.
 4. Sorunlu fotoğrafların **kopyasıyla** deneyin (siyah giysi, başörtüsü, dağınık saç). Kopyada `E_Okul` klasörü varsa silin, yoksa "atla" nedeniyle yeniden üretilmez.
 5. Sonuç ekranında "Tümünün Arka Planını Temizle"ye basıp saç, başörtüsü ve omuz kenarlarına bakın; bir fotoğrafta "Geri Al"ı da deneyin.
-6. Sonucu ve fotoğraf başına süreyi tarif etmeniz yeterli; öğrenci fotoğrafı depoya konmamalı.
+6. İşlem sırasında Görev Yöneticisi'nden belleğe bakın; ağır programları kapatın.
+7. Sonucu ve fotoğraf başına süreyi tarif etmeniz yeterli; öğrenci fotoğrafı depoya konmamalı.
 
 ## Kaynaklar
 - [BiRefNet lite model sayfası](https://huggingface.co/ZhengPeng7/BiRefNet_lite) · [BiRefNet deposu](https://github.com/ZhengPeng7/BiRefNet)

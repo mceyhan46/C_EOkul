@@ -67,7 +67,7 @@ Hiçbir aday ölçütü geçmezse sonuç açıkça yazılır; yedek yol: portrai
 
 ## 5. Sizden gerekenler
 1. Bu planın onayı (özellikle A–B ve model ekleme).
-2. Bilgisayarınız: bellek (GB), işlemci, varsa ekran kartı.
+2. Bilgisayarınız: ~~bellek ve işlemci~~ (yanıtlandı: i3-10100F, 8 GB); ekran kartı modeli.
 3. Fotoğraf başına kabul edilebilir süre (100 fotoğrafta 3 sn ≈ 5 dk, 10 sn ≈ 17 dk).
 4. Fotoğraflar çoğunlukla düz, açık renk bir duvar önünde mi çekiliyor?
 
@@ -75,10 +75,10 @@ Ekran kartı hızlandırması (DirectML) mimari değişikliğidir; bilgilerinize
 
 ## 6. Model değerlendirmesi: BiRefNet_HR-matting ve InSPyReNet (01.12.2026)
 
-**Karar: şimdi geçilmiyor. BiRefNet lite (512) kalıyor.**
+**Karar: HR-matting ve InSPyReNet'e geçilmiyor.** Aynı gün isteğiniz üzerine **BiRefNet lite 1024**'e geçildi ([rapor](arka-plan-rapor.md)). Aşağıdaki tablo kararın verildiği andaki 512 sürümüyle karşılaştırmadır.
 
 ### Ölçüm (Linux, 2 çekirdek, 7 GB; 3 sahne)
-| | lite 512 (şimdiki) | InSPyReNet SwinB 1024 | BiRefNet_HR-matting 1024 |
+| | lite 512 (o günkü) | InSPyReNet SwinB 1024 | BiRefNet_HR-matting 1024 |
 |---|---|---|---|
 | Parametre | küçük omurga (Swin-T) | 91 milyon | 220 milyon |
 | Maske süresi | 1,2–1,3 sn | 13–16 sn | 25–26 sn |
@@ -97,8 +97,8 @@ Ekran kartı hızlandırması (DirectML) mimari değişikliğidir; bilgilerinize
 
 ### Sıra
 1. Kullanıcı zor fotoğraflarla (siyah giysi, başörtüsü, dağınık saç) şimdiki sürümde "Arka Planı Temizle"yi dener; 133×171 çıktıda görünen kusurları not eder.
-2. Kusur varsa önce **lite 768 / 1024** (aynı lisans ve kod; küçük değişiklik. Ölçülen: ~3 sn / ~2 GB ve ~6 sn / 2,7–4,4 GB).
-3. O da yetmezse **BiRefNet_HR-matting**: yalnız "Temizle" işleminde, ana pakete girmeyen, ayrı indirilen isteğe bağlı "Yüksek Kalite" modeli. Önce aynı fotoğraflarda karşılaştırma aracıyla (4. bölüm, B) doğrulanır; ONNX'e çevirme ve bellek ayrıca ölçülür.
+2. ~~Kusur varsa önce lite 768 / 1024.~~ **Yapıldı: 1024.** Windows sunucusunda dosya başına 5,2 sn, en yüksek bellek ~2 GB (eski dışa aktarımdaki 2,7–4,4 GB değil).
+3. 1024 de yetmezse **BiRefNet_HR-matting**: yalnız "Temizle" işleminde, ana pakete girmeyen, ayrı indirilen isteğe bağlı "Yüksek Kalite" modeli. Önce aynı fotoğraflarda karşılaştırma aracıyla (4. bölüm, B) doğrulanır; ONNX'e çevirme ve bellek ayrıca ölçülür. 8 GB'lik bilgisayarda bu denemedeki 4,4 GB'lik bellek sınırda kalır.
 4. InSPyReNet plana alınmadı: bu denemede üstünlük göstermedi ve ağırlık lisansı belirsiz.
 
 Kaynaklar: [BiRefNet_HR-matting model kartı](https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting) · [BiRefNet deposu](https://github.com/ZhengPeng7/BiRefNet) · [transparent-background (InSPyReNet)](https://github.com/plemeri/transparent-background) · [Ağırlık lisansı sorusu](https://github.com/plemeri/InSPyReNet/issues/59)
