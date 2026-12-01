@@ -27,6 +27,8 @@ public sealed class BiRefNetModel : IMattingModel
     private readonly InferenceSession _session;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly int _size;
+    private RunOptions? _running;
+    private int _disposed;
 
     /// <param name="threads">Bir çalıştırmanın iş parçacığı sayısı; 0 ise fiziksel çekirdek sayısı.</param>
     public BiRefNetModel(LoadedModel model, int threads = 0)
@@ -58,6 +60,7 @@ public sealed class BiRefNetModel : IMattingModel
     public Mat Predict(Mat bgr, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bgr);
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         // Model, görüntüyü en-boy oranına bakmadan kareye getirilmiş bekler.
         using var resized = new Mat();
@@ -81,6 +84,8 @@ public sealed class BiRefNetModel : IMattingModel
         _gate.Wait(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            _running = run;
             var inputs = new Dictionary<string, OrtValue> { [_session.InputNames[0]] = tensor };
             using var outputs = _session.Run(run, inputs, _session.OutputNames);
             var values = outputs[0].GetTensorDataAsSpan<float>();
@@ -91,19 +96,40 @@ public sealed class BiRefNetModel : IMattingModel
             mask.SetArray(values.ToArray());
             return mask;
         }
-        catch (OnnxRuntimeException) when (cancellationToken.IsCancellationRequested)
+        catch (OnnxRuntimeException) when (cancellationToken.IsCancellationRequested || _disposed != 0)
         {
             throw new OperationCanceledException(cancellationToken);
         }
         finally
         {
+            _running = null;
             _gate.Release();
         }
     }
 
+    /// <summary>
+    /// Süren bir çalıştırma varsa durdurulur ve bitmesi beklenir: oturum çalışırken serbest bırakılırsa süreç çöker.
+    /// Bundan sonraki çağrılar <see cref="ObjectDisposedException"/> verir.
+    /// </summary>
     public void Dispose()
     {
-        _session.Dispose();
-        _gate.Dispose();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        try
+        {
+            _running?.Terminate = true;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Çalıştırma bu sırada bitti.
+        }
+        _gate.Wait();
+        try
+        {
+            _session.Dispose();
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }
