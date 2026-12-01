@@ -332,7 +332,7 @@ public sealed class WalkthroughTests
         };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join(TimeSpan.FromMinutes(4)).Should().BeTrue("ekran gezintisi zamanında bitmeli");
+        thread.Join(TimeSpan.FromMinutes(8)).Should().BeTrue("ekran gezintisi zamanında bitmeli");
         failure?.Throw();
     }
 

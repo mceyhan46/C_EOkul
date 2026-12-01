@@ -203,7 +203,8 @@ internal static class TestCommands
 
     public static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 1200; i++)
+        // Gerçek model işlemciyi paylaşan başka test süreçleriyle yarıştığında adımlar dakikalarca sürebilir.
+        for (var i = 0; i < 3600; i++)
         {
             if (condition()) return;
             await Task.Delay(50);

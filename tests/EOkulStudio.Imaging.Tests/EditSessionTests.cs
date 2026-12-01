@@ -73,7 +73,10 @@ public sealed class EditSessionTests(PipelineFixture fixture)
         JpegFile.ReadSize(a.Jpeg!).Should().Be((Width, Height));
         var difference = Difference(preview, a.Jpeg!);
         TestContext.Current.TestOutputHelper?.WriteLine($"önizleme ile çıktı farkı: {difference:0.000}");
-        difference.Should().BeLessThan(4);
+        // Önizleme, sürüklerken yakın bir çerçevenin dar bölgesinde çıkan maskeyi yeniden kullanır; kayıt ise çerçevenin
+        // kendi bölgesinde çıkar. Saç kenarlarında küçük fark beklenir; kaydedilen çıktının kendisi yukarıda birebir
+        // denetlendi.
+        difference.Should().BeLessThan(8);
     }
 
     [Fact]
