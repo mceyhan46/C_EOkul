@@ -1,0 +1,53 @@
+# Geçici: saç teli için model ve bölge seçimini ölçer. Karar verilince silinir.
+name: sac-sinamasi
+
+on:
+  push:
+    paths: ['.github/workflows/sac-sinamasi.yml', 'scripts/sac-sinamasi.py']
+
+permissions:
+  contents: read
+
+jobs:
+  olc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Paketler
+        run: python -m pip install --quiet -r scripts/birefnet-gereksinimler.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Saç teli (matting) ağırlıklarını indir
+        run: |
+          mkdir -p is
+          curl -sf https://huggingface.co/api/models/ZhengPeng7/BiRefNet_lite-matting |
+            python -c "import json,sys; d=json.load(sys.stdin); print('depo sürümü', d['sha'], 'lisans', d.get('cardData',{}).get('license'))"
+          curl -sfL -o is/matting.safetensors https://huggingface.co/ZhengPeng7/BiRefNet_lite-matting/resolve/main/model.safetensors
+          sha256sum is/matting.safetensors
+          stat -c '%s bayt' is/matting.safetensors
+
+      - name: İki modeli çevir
+        run: |
+          python scripts/birefnet-donustur.py is/genel.onnx
+          python scripts/birefnet-donustur.py is/matting.onnx --agirlik is/matting.safetensors \
+            --ozet "$(sha256sum is/matting.safetensors | cut -d' ' -f1)"
+
+      - name: Sınama görselleri ve yüz bulucu
+        run: |
+          git init -q is/rembg
+          git -C is/rembg fetch -q --depth 1 https://github.com/danielgatis/rembg 61fca30e68a34082da41bbe6197f07bee0a7d36b
+          git -C is/rembg checkout -q FETCH_HEAD
+          curl -sfL -o is/yunet.onnx "$(jq -r '.[] | select(.file | startswith("face_detection")) | .url' models/models.json)"
+
+      - name: Ölç
+        run: |
+          ornek=tests/EOkulStudio.Imaging.Tests/samples/astronaut.png
+          python scripts/sac-sinamasi.py --yunet is/yunet.onnx --kaynak $ornek --cikti is/cikti \
+            --model genel=is/genel.onnx --model matting=is/matting.onnx --maske-modeli genel \
+            --bolge simdiki,dar,dar2,dar2+yumusak --gercek is/rembg/examples/girl-3.jpg $ornek
+          python scripts/gorsel-dok.py 2400 is/cikti/*.jpg

@@ -135,6 +135,7 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--agirlik", type=Path)
     parser.add_argument("--kod", type=Path)
+    parser.add_argument("--ozet", default=WEIGHTS_SHA256)
     arguments = parser.parse_args()
 
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
@@ -147,8 +148,8 @@ def main() -> None:
             urllib.request.urlretrieve(WEIGHTS_URL, weights)
         actual = sha256(weights)
         print(f"ağırlık sha256: {actual} ({weights.stat().st_size} bayt)")
-        if actual != WEIGHTS_SHA256:
-            sys.exit(f"HATA: ağırlık dosyasının özeti beklenen değil: {WEIGHTS_SHA256}")
+        if actual != arguments.ozet:
+            sys.exit(f"HATA: ağırlık dosyasının özeti beklenen değil: {arguments.ozet}")
 
         sys.path.insert(0, str(prepare_code(arguments.kod, Path(folder))))
         import torch
@@ -159,7 +160,12 @@ def main() -> None:
         network = BiRefNet(bb_pretrained=False)
         if network.config.bb != "swin_v1_t":
             sys.exit(f"HATA: omurga swin_v1_t değil: {network.config.bb}")
-        network.load_state_dict(check_state_dict(torch.load(weights, map_location="cpu", weights_only=True)))
+        if weights.suffix == ".safetensors":
+            from safetensors.torch import load_file
+            state = load_file(str(weights))
+        else:
+            state = torch.load(weights, map_location="cpu", weights_only=True)
+        network.load_state_dict(check_state_dict(state))
 
         class Mask(torch.nn.Module):
             def __init__(self):
