@@ -75,10 +75,7 @@
                         </Grid>
                     </Border>
 
-                    <CheckBox Content="Arka planı temizle" IsChecked="{Binding RemoveBackground}"
-                              HorizontalAlignment="Center" Margin="0,8,0,0" IsEnabled="{Binding HasCrop}" />
-
-                    <Grid Margin="0,8,0,0" IsEnabled="{Binding HasCrop}">
+                    <Grid Margin="0,12,0,0" IsEnabled="{Binding HasCrop}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -113,6 +110,9 @@
                 <Button DockPanel.Dock="Left" Style="{StaticResource BarButton}" Content="Vazgeç" Command="{Binding CancelCommand}"
                         ToolTip="Vazgeç (Esc)" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <CheckBox Content="Arka planı temizle" IsChecked="{Binding RemoveBackground}"
+                              VerticalAlignment="Center" Margin="0,0,16,0" IsEnabled="{Binding HasCrop}"
+                              ToolTip="İşaretliyse kaydedilen fotoğrafın arka planı beyaz olur" />
                     <Button Style="{StaticResource BarButton}" Content="Otomatiğe Dön" Command="{Binding ResetCommand}"
                             ToolTip="Programın önerdiği kırpmaya döner" />
                     <ui:Button Style="{StaticResource PrimaryButton}" Content="Kaydet ve Sonraki" Command="{Binding SaveCommand}"
