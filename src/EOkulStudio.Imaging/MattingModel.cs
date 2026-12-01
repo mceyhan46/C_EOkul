@@ -16,8 +16,8 @@ public interface IMattingModel : IDisposable
 
 /// <summary>BiRefNet lite (MIT), ONNX Runtime ile işlemcide.</summary>
 /// <remarks>
-/// Bir çalıştırma yaklaşık 1 GB bellek ister; bu yüzden çalıştırmalar sıraya alınır ve her biri bütün çekirdekleri
-/// kullanır. Bellek, çalıştırmalar arasında tutulmaz.
+/// 1024 girişte bir çalıştırma yaklaşık 2,3 GB bellek ister; bu yüzden çalıştırmalar sıraya alınır ve her biri bütün
+/// çekirdekleri kullanır. Bellek, çalıştırmalar arasında tutulmaz (tutulursa en yüksek kullanım yaklaşık iki katıdır).
 /// </remarks>
 public sealed class BiRefNetModel : IMattingModel
 {

@@ -1,9 +1,9 @@
 [
   {
-    "file": "birefnet_lite_512.onnx",
-    "sha256": "0c29111eac3069d8eb52c944a7d8a6b11727ed41a51c66d9f30d82fe42e991b2",
+    "file": "birefnet_lite_1024.onnx",
+    "sha256": "56ace68d4b516a3f77f5735fb2ed9768b7487e2363d6982240f60254d86f5aa9",
     "license": "MIT",
-    "source": "ZhengPeng7/BiRefNet resmi lite agirliklari (surum v1); scripts/birefnet-donustur.py ile 512 girisli ONNX'e cevrilir",
+    "source": "ZhengPeng7/BiRefNet resmi lite agirliklari (surum v1); scripts/birefnet-donustur.py ile 1024 girisli ONNX'e cevrilir",
     "script": "scripts/birefnet-donustur.py (Python 3.13; paketler scripts/birefnet-gereksinimler.txt)"
   },
   {

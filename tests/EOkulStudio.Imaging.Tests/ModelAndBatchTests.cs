@@ -19,7 +19,7 @@ public sealed class ModelStoreTests : IDisposable
     {
         var store = new ModelStore(Shipped);
 
-        store.Load(ModelStore.MattingFile).Id.Should().Be("birefnet_lite_512:0c29111e");
+        store.Load(ModelStore.MattingFile).Id.Should().Be("birefnet_lite_1024:56ace68d");
         store.Load(ModelStore.FaceFile).Id.Should().Be("face_detection_yunet_2026may:ebafce4e");
         store.Load(ModelStore.LandmarkFile).Id.Should().StartWith("face_landmarks_v2:");
     }
@@ -43,7 +43,7 @@ public sealed class ModelStoreTests : IDisposable
 }
 
 /// <summary>Gerçek boru hattıyla klasör işleme: kaynaklar değişmez, Türkçe yollar çalışır.</summary>
-public sealed class FolderProcessingTests(PipelineFixture fixture) : IClassFixture<PipelineFixture>, IDisposable
+public sealed class FolderProcessingTests(PipelineFixture fixture) : IDisposable
 {
     private readonly string _base = Directory.CreateTempSubdirectory("eokul-toplu-").FullName;
 

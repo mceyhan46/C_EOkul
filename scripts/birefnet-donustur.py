@@ -2,7 +2,7 @@
 
 Kullanım:
   python scripts/birefnet-donustur.py <çıktı.onnx>
-  python scripts/birefnet-donustur.py <çıktı.onnx> --boyut 768 --agirlik <dosya.pth> --kod <klasör>   (deneme)
+  python scripts/birefnet-donustur.py <çıktı.onnx> --boyut 512 --agirlik <dosya.pth> --kod <klasör>   (deneme)
 
 Hazır yayımlanan ONNX dosyaları kullanılmaz: biçim değiştiren evrişim (deformable convolution) orada onlarca küçük
 işleme açıldığı için bellek tüketimi çok yüksektir. Burada ONNX'in kendi DeformConv işlemi yazılır.
@@ -27,7 +27,7 @@ WEIGHTS_URL = f"{REPOSITORY}/releases/download/v1/BiRefNet-general-bb_swin_v1_ti
 WEIGHTS_SHA256 = "6a1e050c6ec2697e5ed268455df544782b023acf8643ab771250979094875ab1"
 # config.py'deki omurga seçim listesinin sonu; "lite" sürüm için 3 yerine 6 (swin_v1_t) seçilir.
 BACKBONE_CHOICE = "'dino_v3_b', 'dino_v3_s_plus', 'dino_v3_s',\n        ][3]"
-SIZE = 512
+SIZE = 1024
 OPSET = 19
 # Maske 0..1 aralığındadır. 16 bit ağırlığın ve çevirmenin yol açabileceği fark sınırlıdır.
 MEAN_TOLERANCE = 0.002

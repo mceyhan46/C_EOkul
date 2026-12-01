@@ -7,7 +7,7 @@ using OpenCvSharp;
 namespace EOkulStudio.Imaging.Tests;
 
 /// <summary>Elle kırpma düzeltme oturumu ve ekran görüntüleri.</summary>
-public sealed class EditSessionTests(PipelineFixture fixture) : IClassFixture<PipelineFixture>
+public sealed class EditSessionTests(PipelineFixture fixture)
 {
     private const int Width = 133;
     private const int Height = 171;

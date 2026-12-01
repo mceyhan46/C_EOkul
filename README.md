@@ -50,7 +50,7 @@ python -m pip install -r scripts/yuz-noktasi-gereksinimler.txt
 python scripts/yuz-noktasi-donustur.py models/face_landmarks_v2.onnx
 # Arka plan modeli (Python 3.13)
 python -m pip install -r scripts/birefnet-gereksinimler.txt
-python scripts/birefnet-donustur.py models/birefnet_lite_512.onnx
+python scripts/birefnet-donustur.py models/birefnet_lite_1024.onnx
 # Küçük OpenCV (Visual Studio C++ araçları, CMake, NASM)
 ./scripts/opencv-derle.ps1
 ```
@@ -66,7 +66,7 @@ dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64
 ## Modeller
 | Model | İş | Lisans |
 |---|---|---|
-| BiRefNet lite (512 giriş) | Arka plan maskesi | MIT |
+| BiRefNet lite (1024 giriş) | Arka plan maskesi | MIT |
 | YuNet | Yüz bulma | MIT |
 | MediaPipe Face Mesh V2 | Baş eğimi | Apache-2.0 |
 

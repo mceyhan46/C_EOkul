@@ -4,6 +4,8 @@ using EOkulStudio.Core.Settings;
 using EOkulStudio.Imaging;
 using OpenCvSharp;
 
+[assembly: AssemblyFixture(typeof(EOkulStudio.Imaging.Tests.PipelineFixture))]
+
 namespace EOkulStudio.Imaging.Tests;
 
 /// <summary>Her fotoğrafın son ara görüntülerini saklar.</summary>
@@ -27,7 +29,10 @@ internal sealed class RecordingInspector : IPipelineInspector
             : throw new InvalidOperationException("Ara görüntü yok: " + sourceName);
 }
 
-/// <summary>Modeller bir kez yüklenir.</summary>
+/// <summary>
+/// Modeller bütün sınıflar için bir kez yüklenir; böylece arka plan modeli (çalışırken yaklaşık 2,3 GB) testlerde
+/// aynı anda birkaç kez çalışmaz.
+/// </summary>
 public sealed class PipelineFixture : IDisposable
 {
     internal RecordingInspector Inspector { get; } = new();

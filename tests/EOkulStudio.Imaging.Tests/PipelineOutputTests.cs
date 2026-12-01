@@ -7,7 +7,7 @@ using OpenCvSharp;
 namespace EOkulStudio.Imaging.Tests;
 
 /// <summary>Kabul ölçütleri: 133x171, beyaz zemin, hale ve renk bulaşması, belirlenimcilik.</summary>
-public sealed class PipelineOutputTests(PipelineFixture fixture) : IClassFixture<PipelineFixture>
+public sealed class PipelineOutputTests(PipelineFixture fixture)
 {
     private const int Width = 133;
     private const int Height = 171;
