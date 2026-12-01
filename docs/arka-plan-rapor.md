@@ -1,8 +1,20 @@
-# Arka plan modeli ve paket raporu (30.11.2026)
+# Arka plan modeli ve paket raporu (30.11.2026, güncelleme 01.12.2026)
 
-Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46384700368) (`302b803`)
+Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46574583305) (`77375be`)
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
+
+## Güncelleme (01.12.2026): arka plan temizleme isteğe bağlı
+- İlk işlemede fotoğraf yalnız kırpılır; arka plan olduğu gibi kalır. **e-Okul beyaz fon istiyorsa yüklemeden önce temizleyin.** (Şartname her çıktıda beyaz fon istiyordu; isteğiniz üzerine değişti.)
+- Sonuç ekranı: seçili fotoğraf için "Arka Planı Temizle / Geri Al"; liste altında "Tümünün Arka Planını Temizle" ve "Durdur".
+- Düzeltme ekranı: alt çubukta "Arka planı temizle" kutusu. Komut satırı: `--arka-plan-temizle`.
+- Temizleme ve geri alma elle düzeltilen çerçeveyi korur. Yeni çıktı üretilemezse eskisi kalır.
+- Model ilk işlemede de çalışır: baş tepesi (saç, başörtüsü) ondan ölçülür, iki seçenekte kırpma aynıdır. **Bu yüzden ilk işlem hızlanmadı** (10 örnek: dosya başına 1,59 sn; temizleyerek 1,62 sn).
+- Temizlenmeyen çıktıda kırpma fotoğrafın dışına taşarsa kenar pikselleri uzatılır (beyaz şerit olmaz).
+- Eski sürümün çıktıları "temizlenmiş" sayılır.
+- **Dikkat:** "Çıktı zaten varsa: Üzerine yaz" ayarıyla klasör yeniden işlenirse temizlenen çıktılar temizlenmemiş olarak yeniden yazılır.
+
+Model değerlendirmesi (BiRefNet_HR-matting, InSPyReNet): [plan, 6. bölüm](arka-plan-plani.md). Karar: şimdi geçilmiyor.
 
 ## Yapılanlar
 | Konu | Önce | Şimdi |
@@ -45,7 +57,8 @@ Sapan pikseller çıktıda kare gri/beyaz parça olarak görünüyor.
 **Kanıt zayıf:** denemeler esas olarak tek bir gerçek fotoğrafa ve ondan üretilen türevlere dayanıyor.
 
 ## Doğrulananlar
-- Testler **375 / 375**. Satır kapsamı: Core %99,9 · Imaging %95,6 · Infrastructure %92,5 · Uygulama %73,7.
+- Testler **400 / 400**. Satır kapsamı: Core %99,9 · Imaging %95,9 · Infrastructure %91,8 · Uygulama %75,0.
+- Örnek klasörde temizlenmemiş ve temizlenmiş çıktılar ile ekran görüntüleri gözle denetlendi.
 - Duman testi geçti (OpenCV 4.14.0, ONNX Runtime 1.32.0); eksik Visual C++ DLL yok.
 - Model çevirme: 8 ayrı Windows/Linux işinde (AMD EPYC 7763 ve 9V74, Intel Xeon) ve yerelde birebir aynı dosya.
 
@@ -79,10 +92,11 @@ Karşılaştırma aracı, "Kenar: Doğal / Keskin" ayarı, silgi fırçası, kur
 
 ## Deneme
 1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) kurun.
-2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46384700368) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 14.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
+2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46574583305) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
 3. `EOkulFotoStudio.exe` dosyasını çalıştırın. İmzasız olduğundan Windows uyarabilir.
 4. Sorunlu fotoğrafların **kopyasıyla** deneyin (siyah giysi, başörtüsü, dağınık saç). Kopyada `E_Okul` klasörü varsa silin, yoksa "atla" nedeniyle yeniden üretilmez.
-5. Sonucu ve fotoğraf başına süreyi tarif etmeniz yeterli; öğrenci fotoğrafı depoya konmamalı.
+5. Sonuç ekranında "Tümünün Arka Planını Temizle"ye basıp saç, başörtüsü ve omuz kenarlarına bakın; bir fotoğrafta "Geri Al"ı da deneyin.
+6. Sonucu ve fotoğraf başına süreyi tarif etmeniz yeterli; öğrenci fotoğrafı depoya konmamalı.
 
 ## Kaynaklar
 - [BiRefNet lite model sayfası](https://huggingface.co/ZhengPeng7/BiRefNet_lite) · [BiRefNet deposu](https://github.com/ZhengPeng7/BiRefNet)

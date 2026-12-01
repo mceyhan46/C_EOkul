@@ -2,7 +2,7 @@
 
 Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüştürecek çevrimdışı Windows uygulaması.
 
-**Durum:** Aşama 3 (arayüz) tamamlandı. Arka plan modeli BiRefNet lite oldu ve paket küçültüldü; Windows 11'de gerçek fotoğrafla deneme bekliyor. Kurulum paketi henüz yok.
+**Durum:** Aşama 3 (arayüz) tamamlandı. Arka plan modeli BiRefNet lite oldu, paket küçültüldü ve arka plan temizleme isteğe bağlı oldu; Windows 11'de gerçek fotoğrafla deneme bekliyor. Kurulum paketi henüz yok.
 
 - Raporlar: [Aşama 0](docs/asama0-rapor.md) · [Aşama 1](docs/asama1-rapor.md) · [Aşama 2](docs/asama2-rapor.md) · [Aşama 3](docs/asama3-rapor.md) · [Arka plan ve paket](docs/arka-plan-rapor.md)
 - Windows 11 uyumluluk testi: [docs/asama0-windows11-testi.md](docs/asama0-windows11-testi.md)
