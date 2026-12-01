@@ -2,7 +2,7 @@
 
 Kullanım:
   python scripts/birefnet-donustur.py <çıktı.onnx>
-  python scripts/birefnet-donustur.py <çıktı.onnx> --boyut 512 --agirlik <dosya.pth> --kod <klasör>   (deneme)
+  python scripts/birefnet-donustur.py <çıktı.onnx> --agirlik <dosya.pth> --kod <klasör>   (indirilmiş dosyalarla)
 
 Hazır yayımlanan ONNX dosyaları kullanılmaz: biçim değiştiren evrişim (deformable convolution) orada onlarca küçük
 işleme açıldığı için bellek tüketimi çok yüksektir. Burada ONNX'in kendi DeformConv işlemi yazılır.
@@ -133,11 +133,9 @@ def compare(model, onnx_path: Path, size: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--boyut", type=int, default=SIZE)
     parser.add_argument("--agirlik", type=Path)
     parser.add_argument("--kod", type=Path)
     arguments = parser.parse_args()
-    size = arguments.boyut
 
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
     output = arguments.output.resolve()
@@ -175,13 +173,13 @@ def main() -> None:
         register_deform_conv()
         with torch.inference_mode():
             torch.onnx.export(
-                model, torch.zeros(1, 3, size, size), str(output), opset_version=OPSET, dynamo=False,
+                model, torch.zeros(1, 3, SIZE, SIZE), str(output), opset_version=OPSET, dynamo=False,
                 input_names=["input_image"], output_names=["mask"],
                 # Dışa aktarırken hesap yapılmaz: katman birleştirmesi işlemciye göre son basamakta farklı sayı
                 # üretir ve dosya özeti tutmaz. Aynı birleştirmeyi ONNX Runtime modeli yüklerken yapar.
                 do_constant_folding=False, training=torch.onnx.TrainingMode.PRESERVE)
         halve_weights(output)
-        compare(model, output, size)
+        compare(model, output, SIZE)
     print(f"onnx sha256: {sha256(output)} ({output.stat().st_size} bayt)")
 
 

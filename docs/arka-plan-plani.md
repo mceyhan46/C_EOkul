@@ -97,7 +97,7 @@ Ekran kartı hızlandırması (DirectML) mimari değişikliğidir; bilgilerinize
 
 ### Sıra
 1. Kullanıcı zor fotoğraflarla (siyah giysi, başörtüsü, dağınık saç) şimdiki sürümde "Arka Planı Temizle"yi dener; 133×171 çıktıda görünen kusurları not eder.
-2. ~~Kusur varsa önce lite 768 / 1024.~~ **Yapıldı: 1024.** Windows sunucusunda dosya başına 5,2 sn, en yüksek bellek ~2 GB (eski dışa aktarımdaki 2,7–4,4 GB değil).
+2. ~~Kusur varsa önce lite 768 / 1024.~~ **Yapıldı: 1024. 512 ve daha küçük girişe dönülmeyecek (kullanıcı kararı).** Windows sunucusunda dosya başına 5,2 sn, en yüksek bellek ~2 GB (eski dışa aktarımdaki 2,7–4,4 GB değil).
 3. 1024 de yetmezse **BiRefNet_HR-matting**: yalnız "Temizle" işleminde, ana pakete girmeyen, ayrı indirilen isteğe bağlı "Yüksek Kalite" modeli. Önce aynı fotoğraflarda karşılaştırma aracıyla (4. bölüm, B) doğrulanır; ONNX'e çevirme ve bellek ayrıca ölçülür. 8 GB'lik bilgisayarda bu denemedeki 4,4 GB'lik bellek sınırda kalır.
 4. InSPyReNet plana alınmadı: bu denemede üstünlük göstermedi ve ağırlık lisansı belirsiz.
 

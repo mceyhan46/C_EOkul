@@ -29,7 +29,7 @@ Son derlemede başka bir işlemcide (EPYC 9V74): dosya başına 4,8 sn (temizley
 
 Daha önce temizlenmiş çıktılar kendiliğinden yenilenmez: "Geri Al", sonra "Arka Planı Temizle".
 
-**Seçenek (onayınız olmadan eklenmedi):** ilk işlemde baş tepesi için 512, yalnız "Temizle"de 1024 kullanmak. İlk işlem eski hızına yaklaşır; paket yaklaşık 88 MB büyüyebilir (ağırlıklar paylaştırılırsa daha az; denenmedi).
+**Karar (01.12.2026, sizin):** 512 sonucu yeterli bulunmadı. Programda 512 girişli model kullanılmayacak; ilk işlem dahil her adım 1024 ile çalışır. Aşağıdaki 512 ölçümleri yalnız geçmiş kaydıdır.
 
 ## Güncelleme 1 (01.12.2026): arka plan temizleme isteğe bağlı
 - İlk işlemede fotoğraf yalnız kırpılır; arka plan olduğu gibi kalır. **e-Okul beyaz fon istiyorsa yüklemeden önce temizleyin.** (Şartname her çıktıda beyaz fon istiyordu; isteğiniz üzerine değişti.)
