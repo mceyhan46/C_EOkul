@@ -1,8 +1,8 @@
 """Yerel (native) DLL bağımlılıklarını denetler.
 
 Kullanım: yerel-bagimliliklar.py <dağıtım klasörü>
-Klasördeki yerel dosyaların istediği her Visual C++ DLL'i aynı klasörde, exe'nin yanında bulunmalıdır;
-yoksa çıkış kodu 1 olur.
+Yerel dosyaların istediği her Visual C++ DLL'i yerel dosyalarla aynı klasörde (dll\ ya da exe'nin yanında)
+bulunmalıdır; yoksa çıkış kodu 1 olur.
 """
 import os
 import re
@@ -15,6 +15,9 @@ API_SET = re.compile(r"^(api|ext)-ms-", re.I)
 
 
 def main(folder: str) -> int:
+    # Yayımda DLL'ler dll\ klasöründedir; eski düz düzen de desteklenir.
+    library = os.path.join(folder, "dll")
+    folder = library if os.path.isdir(library) else folder
     bundled = {name.lower() for name in os.listdir(folder)}
     needed: dict[str, set[str]] = {}
     for name in sorted(os.listdir(folder), key=str.lower):
@@ -44,7 +47,7 @@ def main(folder: str) -> int:
     for dll, users in sorted(needed.items()):
         ok = dll in bundled
         missing += not ok
-        print(f"    {dll}: {'exe yanında' if ok else 'EKSİK'} <- {', '.join(sorted(users))}")
+        print(f"    {dll}: {'DLL klasöründe' if ok else 'EKSİK'} <- {', '.join(sorted(users))}")
     print(f"\nEksik sayısı: {missing}")
     return 1 if missing else 0
 

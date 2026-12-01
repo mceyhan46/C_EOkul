@@ -23,4 +23,16 @@
     <ProjectReference Include="..\EOkulStudio.Infrastructure\EOkulStudio.Infrastructure.csproj" />
   </ItemGroup>
   <Import Project="..\..\build\NativeDeps.targets" />
+  <!-- Yayım düzeni: exe'nin yanında yalnız uygulama derlemesi; DLL'ler dll\ klasöründe (src\...\DllFolder.cs bulur). -->
+  <Target Name="DllleriKlasoreTasi" AfterTargets="Publish">
+    <ItemGroup>
+      <TasinacakDll Include="$(PublishDir)*.dll" Exclude="$(PublishDir)$(AssemblyName).dll" />
+      <TasinacakDil Include="$(PublishDir)tr\**\*" />
+    </ItemGroup>
+    <Move SourceFiles="@(TasinacakDll)" DestinationFolder="$(PublishDir)dll" />
+    <Move SourceFiles="@(TasinacakDil)" DestinationFolder="$(PublishDir)dll\tr" />
+    <RemoveDir Directories="$(PublishDir)tr" />
+    <!-- Bağımlılık dosyası derlemeleri exe'nin yanında arar; DLL'ler taşındığı için kaldırılır. -->
+    <Delete Files="$(PublishDir)$(AssemblyName).deps.json" />
+  </Target>
 </Project>

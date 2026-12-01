@@ -19,7 +19,7 @@ Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüşt
 | `tests` | xUnit testleri |
 
 ## Çalıştırmak için
-Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulur ([indirme sayfası](https://dotnet.microsoft.com/download/dotnet/10.0)). Programın çalışması için internet gerekmez. Paket, exe ile yanındaki DLL'ler ve `models` klasöründen oluşur; birlikte kalmalıdır.
+Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulur ([indirme sayfası](https://dotnet.microsoft.com/download/dotnet/10.0)). Programın çalışması için internet gerekmez. Paket üç parçadır ve birlikte kalmalıdır: `EOkulFotoStudio.exe` (+ uygulama dosyası), bütün DLL'lerin toplandığı `dll` klasörü ve `models` klasörü.
 
 Arka plan modeli (1024 giriş) çalışırken yaklaşık 2 GB bellek kullanılır; fotoğraflar bu adımda sıraya girer. Model, baş tepesini ölçmek için ilk işlemede de çalışır; arka plan temizlenecekse kırpılacak alanın dar bölgesinde bir kez daha çalışır.
 

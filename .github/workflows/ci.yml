@@ -189,6 +189,11 @@ jobs:
           $env:PYTHONUTF8 = '1'
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           python -m pip install --quiet pefile==2024.8.26
+          # Düzen: exe'nin yanında yalnız uygulama derlemesi, geri kalan DLL'ler dll\ klasöründe.
+          $kok = @(Get-ChildItem publish\uygulama -Filter *.dll | ForEach-Object Name)
+          if (($kok -join ',') -ne 'EOkulFotoStudio.dll') { throw "Kökte beklenmeyen DLL: $($kok -join ', ')" }
+          if (-not (Test-Path publish\uygulama\dll\onnxruntime.dll)) { throw 'dll\onnxruntime.dll yok' }
+          if (Test-Path publish\uygulama\EOkulFotoStudio.deps.json) { throw 'deps.json kaldırılmalıydı' }
           python scripts/yerel-bagimliliklar.py publish/uygulama
           if ($LASTEXITCODE -ne 0) { throw 'Eksik Visual C++ DLL var' }
           python scripts/boyut-dokumu.py publish/uygulama 40
