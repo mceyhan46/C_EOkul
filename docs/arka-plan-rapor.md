@@ -1,8 +1,11 @@
 # Arka plan modeli ve paket raporu (30.11.2026, güncelleme 01.12.2026)
 
-Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46729247354) (saç teli düzeltmesi)
+Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_EOkul/actions/runs/46735741974) (dll klasörü)
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
+
+## Güncelleme 4 (01.12.2026): DLL'ler `dll` klasöründe
+Paket artık düzenli: exe'nin yanında yalnız `EOkulFotoStudio.dll` (uygulama), `dll\` klasöründe bütün yönetilen ve yerel DLL'ler (dil dosyaları `dll\tr`), `models\` klasöründe modeller. Program, DLL'leri ilk kullanımdan önce (`DllFolder`, modül başlatıcısı) bu klasörden bulur; klasör yoksa (geliştirme, testler) davranış değişmez. `deps.json` yayımda kaldırılır. CI (run 46735741974): 404/404 test, Türkçe karakterli klasörden duman testi geçti (yerel kütüphaneler, modeller, pencere), paket 54 dosya, 132,8 MB. Komut satırı aracı bu düzene geçirilmedi (düz kaldı). **Windows 11'de elle denenmedi.**
 
 ## Güncelleme 3 (01.12.2026): saç teli için dar bölge ve matting modeli
 
@@ -138,7 +141,7 @@ Karşılaştırma aracı, "Kenar: Doğal / Keskin" ayarı, silgi fırçası, kur
 
 ## Deneme
 1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) kurun.
-2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46729247354) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
+2. [CI sayfasından](https://github.com/mceyhan46/C_EOkul/actions/runs/46735741974) `eokul-foto-studio` paketini indirin (GitHub girişi gerekir; 15.12.2026'ya kadar saklanır) ve **boş** bir klasöre açın.
 3. `EOkulFotoStudio.exe` dosyasını çalıştırın. İmzasız olduğundan Windows uyarabilir.
 4. Sorunlu fotoğrafların **kopyasıyla** deneyin (siyah giysi, başörtüsü, dağınık saç). Kopyada `E_Okul` klasörü varsa silin, yoksa "atla" nedeniyle yeniden üretilmez.
 5. Sonuç ekranında "Tümünün Arka Planını Temizle"ye basıp saç, başörtüsü ve omuz kenarlarına bakın; bir fotoğrafta "Geri Al"ı da deneyin.
