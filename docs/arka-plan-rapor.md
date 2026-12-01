@@ -16,6 +16,8 @@ Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucu
 
 **Ölçüm (yapay sahne, Linux; bilinen tel saydamlığı).** Dar bölge arka plan artığını yaklaşık yarıya indirdi (0,0216 → 0,0123 genel modelde); ikinci geçiş tel değerini yükseltti. Yapay ölçüt matting modelini üstün göstermedi (ground truth genel modelden türetildiği için taraflıdır). Gerçek saçta büyütülmüş görüntüde matting modeli ince, yumuşak telleri korudu; genel model sert kenar verdi.
 
+**Doğrulama (CI, Windows Server, 2 çekirdek; run 46729247354).** 403/403 test geçti. Temizlemesiz işlemede fotoğraf başına ortalama 5,1 sn, temizlemeli işlemede 10,0 sn (iki model geçişi); en yüksek bellek yaklaşık 2,0 GB. Bu sırada, düzenleyicide önizleme sürerken model kapanırsa sürecin çöktüğü bir hata bulundu ve düzeltildi (`BiRefNetModel.Dispose` çalışan işi durdurup bekler). Önizleme, sürüklerken yakın çerçevenin maskesini yeniden kullandığı için kayıtlı çıktıdan biraz farklı olabilir (test payı 4 → 8); kayıt her zaman çerçevenin kendi bölgesinde çıkar.
+
 **Doğrulanamayanlar.** Başörtülü/koyu giysili gerçek öğrenci fotoğrafları; i3-10100F'de süre. 133×171 çıktıda ince teller ancak yumuşak bir kenar olarak görünebilir.
 
 ## Güncelleme 2 (01.12.2026): model 1024 girişe geçti
