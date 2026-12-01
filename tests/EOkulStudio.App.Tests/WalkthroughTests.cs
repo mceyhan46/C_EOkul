@@ -104,6 +104,21 @@ public sealed class WalkthroughTests
                 .All(i => i.Thumbnail is not null), "küçük resimler");
             await Capture("04-sonuclar");
 
+            // İlk işlemede arka plana dokunulmaz; istenince tek fotoğrafta, sonra hepsinde temizlenir.
+            good.HasCleanBackground.Should().BeFalse();
+            await results.BackgroundCommand.Run();
+            good.HasCleanBackground.Should().BeTrue();
+            await Until(() => results.After is not null, "temizlenmiş sonuç");
+            await Capture("04b-sonuclar-temizlenmis");
+            gate.Reset();
+            var cleaning = results.CleanAllCommand.Run();
+            await Until(() => results.CleaningText.EndsWith("1 / 2", StringComparison.Ordinal), "toplu temizlik");
+            await Capture("04c-toplu-temizlik");
+            gate.Set();
+            await cleaning;
+            results.CleanableCount.Should().Be(0);
+            await Until(() => results.After is not null, "toplu temizlik sonrası");
+
             // Klavye: oklar gezdirir, E düzeltir, Esc geri döner.
             results.Selected = results.Visible[0];
             Press(window, Key.Right);
@@ -134,8 +149,10 @@ public sealed class WalkthroughTests
             editor.RotateBy(8);
             await Task.Delay(800);
             await Capture("08-duzeltme");
+            editor.RemoveBackground.Should().BeTrue();
             await editor.SaveCommand.Run();
             good.Entry!.ManuallyAdjusted.Should().BeTrue();
+            good.HasCleanBackground.Should().BeTrue();
             while (shell.Screen is EditorViewModel next)
             {
                 await Until(() => !next.IsBusy, "sıradaki fotoğraf");

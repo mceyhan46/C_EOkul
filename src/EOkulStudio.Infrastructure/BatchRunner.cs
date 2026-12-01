@@ -288,6 +288,7 @@ public sealed class BatchRunner(
             Status = status,
             Issues = issues,
             Crop = result.Crop,
+            BackgroundRemoved = options.Pipeline.RemoveBackground,
             ModelId = pipeline.ModelId,
             SettingsVersion = options.Pipeline.Version,
             UpdatedAt = _time.GetUtcNow(),

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using EOkulStudio.Core.Cropping;
 using EOkulStudio.Core.Imaging;
 using EOkulStudio.Core.Results;
 using OpenCvSharp;
@@ -68,6 +69,44 @@ public sealed class PipelineOutputTests(PipelineFixture fixture) : IClassFixture
         Brightness(pixels, Width - 12, 0, 12, 12).Should().BeGreaterThanOrEqualTo(254);
         Brightness(pixels, 52, 60, 30, 30).Should().BeLessThan(235);
         Brightness(pixels, 40, Height - 15, 50, 15).Should().BeLessThan(235);
+    }
+
+    [Fact]
+    public void Without_cleaning_the_photo_is_only_cropped()
+    {
+        var cleaned = fixture.Run(TestImages.SampleBytes());
+        var kept = fixture.Run(TestImages.SampleBytes(), "asıl zemin", PipelineFixture.Keep);
+
+        kept.Crop.Should().Be(cleaned.Crop);
+        kept.Issues.Should().NotContain(IssueCode.UncertainBackground);
+        JpegFile.ReadSize(kept.Jpeg!).Should().Be((Width, Height));
+        kept.Jpeg!.Length.Should().BeInRange(20 * 1024, 150 * 1024);
+        using var original = TestImages.DecodeColor(kept.Jpeg!);
+        using var white = TestImages.DecodeColor(cleaned.Jpeg!);
+        // Üst köşe asıl fotoğrafta beyaz değil; temizlenince beyaz.
+        Brightness(TestImages.Pixels(original), 0, 0, 12, 12).Should().BeLessThan(240);
+        Brightness(TestImages.Pixels(white), 0, 0, 12, 12).Should().BeGreaterThanOrEqualTo(254);
+        // Yüz iki çıktıda aynı yerde ve aynı görünür.
+        var face = new Rect(52, 60, 30, 30);
+        using var a = new Mat(original, face);
+        using var b = new Mat(white, face);
+        using var left = a.Clone();
+        using var right = b.Clone();
+        TestImages.MeanDifference(left, right).Should().BeLessThan(6);
+        // Ara görüntü yalnız temizlemede üretilir.
+        var missing = () => fixture.Inspector.Take("asıl zemin");
+        missing.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void A_frame_leaving_the_picture_is_filled_from_the_edge_not_with_white()
+    {
+        using var picture = new Mat(400, 400, MatType.CV_8UC3, new Scalar(40, 90, 160));
+
+        using var output = Renderer.Original(picture, new RotatedCrop(200, 330, 266, 342, 0), Width, Height);
+
+        var pixels = TestImages.Pixels(output);
+        Brightness(pixels, 0, Height - 10, Width, 10).Should().BeInRange(90, 105);
     }
 
     [Fact]

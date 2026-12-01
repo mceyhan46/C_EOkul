@@ -71,7 +71,8 @@ try
         var runner = new BatchRunner(pipeline, onError: (path, ex) =>
             Console.Error.WriteLine($"Hata: {path}: {ex.GetType().Name}: {ex.Message}"));
         var options = new BatchOptions(
-            PipelineOptions.From(arguments.Settings), arguments.Settings.ExistingOutput,
+            PipelineOptions.From(arguments.Settings) with { RemoveBackground = arguments.RemoveBackground },
+            arguments.Settings.ExistingOutput,
             arguments.Resuming, resources.Workers);
 
         var clock = Stopwatch.StartNew();

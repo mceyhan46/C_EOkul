@@ -8,10 +8,15 @@ using EOkulStudio.Core.Settings;
 namespace EOkulStudio.Core.Processing;
 
 /// <summary>Bir fotoğrafın çıktısını etkileyen ayarlar.</summary>
-public sealed record PipelineOptions(CropRules Crop, int JpegQuality, int MinFileSizeKb, int MaxFileSizeKb)
+/// <param name="RemoveBackground">
+/// Arka plan temizlenip beyaz yapılsın mı? Kapalıyken (varsayılan) fotoğraf yalnız kırpılır; kullanıcı temizlemeyi
+/// sonradan ister.
+/// </param>
+public sealed record PipelineOptions(
+    CropRules Crop, int JpegQuality, int MinFileSizeKb, int MaxFileSizeKb, bool RemoveBackground = false)
 {
     /// <summary>İşleme algoritması çıktıyı değiştirecek biçimde güncellenince artırılır.</summary>
-    public const int AlgorithmVersion = 1;
+    public const int AlgorithmVersion = 2;
 
     public static PipelineOptions From(AppSettings settings)
     {

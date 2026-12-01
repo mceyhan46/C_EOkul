@@ -28,7 +28,7 @@ public static class IssueCatalog
         IssueCode.EyesMaybeClosed => Review("Gözler kapalı olabilir.", "Sonucu kontrol edin."),
         IssueCode.UncertainBackground => Review("Arka plan temizliği emin değil.", "Saç ve omuz kenarlarını kontrol edin."),
         IssueCode.HeadCutInSource => Review("Başın üstü asıl fotoğrafta kesik.", "Mümkünse fotoğrafı yeniden çekin."),
-        IssueCode.ShouldersCut => Review("Omuz veya gövde asıl fotoğrafta kesik; altta beyaz boşluk kalıyor.", "Kırpmayı düzeltin veya daha geniş bir fotoğraf kullanın."),
+        IssueCode.ShouldersCut => Review("Omuz veya gövde asıl fotoğrafta kesik; alttaki eksik alan dolduruldu.", "Kırpmayı düzeltin veya daha geniş bir fotoğraf kullanın."),
         IssueCode.HeadCut => Review("Başın üstü çerçevenin dışında.", "Çerçeveyi yukarı taşıyın."),
         IssueCode.HeadTight => Review("Başın üstünde boşluk çok az.", "Çerçeveyi biraz yukarı alın."),
         IssueCode.ChinCut => Review("Çene çerçevenin alt kenarına çok yakın.", "Çerçeveyi aşağı alın."),

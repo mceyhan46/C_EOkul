@@ -73,6 +73,36 @@ Hiçbir aday ölçütü geçmezse sonuç açıkça yazılır; yedek yol: portrai
 
 Ekran kartı hızlandırması (DirectML) mimari değişikliğidir; bilgilerinize göre ayrıca önerilir, onaysız eklenmez.
 
+## 6. Model değerlendirmesi: BiRefNet_HR-matting ve InSPyReNet (01.12.2026)
+
+**Karar: şimdi geçilmiyor. BiRefNet lite (512) kalıyor.**
+
+### Ölçüm (Linux, 2 çekirdek, 7 GB; 3 sahne)
+| | lite 512 (şimdiki) | InSPyReNet SwinB 1024 | BiRefNet_HR-matting 1024 |
+|---|---|---|---|
+| Parametre | küçük omurga (Swin-T) | 91 milyon | 220 milyon |
+| Maske süresi | 1,2–1,3 sn | 13–16 sn | 25–26 sn |
+| En yüksek bellek | 1,1 GB | 3,9 GB | 4,4 GB |
+| Ağırlık dosyası | 88 MB (pakette) | 368 MB | 445 MB (16 bit) |
+| Lisans | MIT | Kod MIT; ağırlıklar ve eğitim verisi için yazılı açıklama bulunamadı | Model kartında MIT |
+
+- lite ONNX Runtime ile, diğer ikisi PyTorch ile (32 bit) çalıştırıldı: süreler yaklaşık karşılaştırmadır. İki yeni model ONNX'e çevrilmedi.
+- 133×171 çıktıda sonuçlar gözle neredeyse ayırt edilemedi; model çiftleri arasında piksellerin en çok %0,7'si belirgin farklı (0–255 ölçeğinde 32'den fazla).
+- Büyük boyutta: HR-matting elde tutulan koyu nesneyi (kask) daha çok korudu; InSPyReNet arka plandan soluk kalıntı bıraktı; lite kaskı sildi. Saç kenarı üçünde benzerdi.
+- HR-matting 2048×2048 ile eğitilmiş; 1024 eğitim boyutunun altındadır. 2048 bu makinede denenmedi.
+- 16 bit ağırlık işlemcide genellikle hız kazandırmaz; yalnız dosyayı küçültür. Güçlü bir ekran kartı varsa hesap değişir (ekran kartı desteği mimari değişikliğidir, onaysız eklenmez).
+- İlk işlemede de baş tepesini ölçmek için model çalıştığından, ağır bir model her fotoğrafı yavaşlatır.
+
+**Sınır:** Tek kamu malı portre ve ondan üretilen iki yapay sahne (koyu giysi; düz duvar). Duvar sahnesi lite modelinin 1024 maskesiyle üretildiği için BiRefNet ailesi lehine olabilir. Başörtüsü, gerçek öğrenci fotoğrafı ve Windows denenmedi.
+
+### Sıra
+1. Kullanıcı zor fotoğraflarla (siyah giysi, başörtüsü, dağınık saç) şimdiki sürümde "Arka Planı Temizle"yi dener; 133×171 çıktıda görünen kusurları not eder.
+2. Kusur varsa önce **lite 768 / 1024** (aynı lisans ve kod; küçük değişiklik. Ölçülen: ~3 sn / ~2 GB ve ~6 sn / 2,7–4,4 GB).
+3. O da yetmezse **BiRefNet_HR-matting**: yalnız "Temizle" işleminde, ana pakete girmeyen, ayrı indirilen isteğe bağlı "Yüksek Kalite" modeli. Önce aynı fotoğraflarda karşılaştırma aracıyla (4. bölüm, B) doğrulanır; ONNX'e çevirme ve bellek ayrıca ölçülür.
+4. InSPyReNet plana alınmadı: bu denemede üstünlük göstermedi ve ağırlık lisansı belirsiz.
+
+Kaynaklar: [BiRefNet_HR-matting model kartı](https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting) · [BiRefNet deposu](https://github.com/ZhengPeng7/BiRefNet) · [transparent-background (InSPyReNet)](https://github.com/plemeri/transparent-background) · [Ağırlık lisansı sorusu](https://github.com/plemeri/InSPyReNet/issues/59)
+
 ## Kaynaklar
 - [BiRefNet deposu (MIT lisansı, model listesi)](https://github.com/ZhengPeng7/BiRefNet)
 - [BiRefNet-portrait model kartı](https://huggingface.co/ZhengPeng7/BiRefNet-portrait)

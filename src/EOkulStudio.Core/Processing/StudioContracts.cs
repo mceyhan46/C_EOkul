@@ -23,7 +23,12 @@ public interface IEditSession : IDisposable
     /// <summary>Seçilen yüz için programın kendi kırpması.</summary>
     RotatedCrop AutoCrop(int face, CancellationToken cancellationToken = default);
 
-    /// <summary>Çerçevenin çıktı boyutundaki önizlemesi; arka plan ayrılamıyorsa null.</summary>
+    /// <summary>
+    /// Önizleme ve çıktıda arka plan temizlensin mi? Başlangıç değeri oturum açılırken verilen ayardır.
+    /// </summary>
+    bool RemoveBackground { get; set; }
+
+    /// <summary>Çerçevenin çıktı boyutundaki önizlemesi; temizleme istenip arka plan ayrılamıyorsa null.</summary>
     PixelImage? Preview(RotatedCrop crop, CancellationToken cancellationToken = default);
 
     /// <summary>Çerçeveden kaydedilecek çıktıyı üretir.</summary>

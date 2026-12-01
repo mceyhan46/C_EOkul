@@ -138,6 +138,58 @@ public sealed class EditSessionTests(PipelineFixture fixture) : IClassFixture<Pi
     }
 
     [Fact]
+    public void Without_cleaning_the_session_gives_the_automatic_output_and_can_switch()
+    {
+        var source = TestImages.SampleBytes();
+        var kept = fixture.Run(source, options: PipelineFixture.Keep);
+        var cleaned = fixture.Run(source);
+        using var session = fixture.Pipeline.Open(
+            source, PipelineFixture.Keep, TestContext.Current.CancellationToken);
+        session.RemoveBackground.Should().BeFalse();
+        var crop = session.AutoCrop(0, TestContext.Current.CancellationToken);
+
+        var first = session.Render(crop, TestContext.Current.CancellationToken);
+        var preview = session.Preview(crop, TestContext.Current.CancellationToken)!;
+        session.RemoveBackground = true;
+        var second = session.Render(crop, TestContext.Current.CancellationToken);
+
+        crop.Should().Be(kept.Crop);
+        first.Jpeg!.SequenceEqual(kept.Jpeg!).Should().BeTrue();
+        first.Issues.Should().Equal(kept.Issues);
+        second.Jpeg!.SequenceEqual(cleaned.Jpeg!).Should().BeTrue();
+        Difference(preview, first.Jpeg!).Should().BeLessThan(3);
+    }
+
+    [Fact]
+    public void A_manual_frame_can_keep_the_background()
+    {
+        using var session = fixture.Pipeline.Open(
+            TestImages.SampleBytes(), PipelineFixture.Keep, TestContext.Current.CancellationToken);
+        var auto = session.AutoCrop(0, TestContext.Current.CancellationToken);
+        var manual = FrameEditor.Rotate(FrameEditor.Zoom(auto, 1.15, auto.Center, 512, 512), 4);
+
+        var preview = session.Preview(manual, TestContext.Current.CancellationToken)!;
+        var result = session.Render(manual, TestContext.Current.CancellationToken);
+
+        result.Crop.Should().Be(manual);
+        Difference(preview, result.Jpeg!).Should().BeLessThan(3);
+    }
+
+    [Fact]
+    public void Without_cleaning_a_picture_without_a_person_can_still_be_cropped()
+    {
+        var source = TestImages.Transform(sample => new Mat(sample.Size(), MatType.CV_8UC3, Scalar.All(128)));
+        using var session = fixture.Pipeline.Open(
+            source, PipelineFixture.Keep, TestContext.Current.CancellationToken);
+
+        var frame = FrameEditor.Default(512, 512, PipelineFixture.Keep.Crop);
+        var result = session.Render(frame, TestContext.Current.CancellationToken);
+
+        JpegFile.ReadSize(result.Jpeg!).Should().Be((Width, Height));
+        session.Preview(frame, TestContext.Current.CancellationToken).Should().NotBeNull();
+    }
+
+    [Fact]
     public void A_broken_file_cannot_be_opened()
     {
         var act = () => { Open([1, 2, 3]); };

@@ -44,7 +44,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string EyeLineMin { get; set; } = string.Empty;
     public string EyeLineMax { get; set; } = string.Empty;
     public string MaxTilt { get; set; } = string.Empty;
-    public IReadOnlyList<string> Models { get; } = ["MODNet (varsayılan)"];
+    public IReadOnlyList<string> Models { get; } = ["BiRefNet lite (varsayılan)"];
 
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }

@@ -239,7 +239,8 @@ jobs:
               ForEach-Object { "$($_.FullName)|$((Get-FileHash -LiteralPath $_.FullName).Hash)|$($_.LastWriteTimeUtc.Ticks)" }
           }
           $before = Get-Sources
-          $out = & publish/komut-satiri/eokul-cli.exe $root --karsilastirma publish/karsilastirma
+          # İlk işlemede arka plana dokunulmaz.
+          $out = & publish/komut-satiri/eokul-cli.exe $root
           $code = $LASTEXITCODE
           $out
           # İki yüz, yüzsüz ve bozuk örnek bilerek başarısızdır.
@@ -250,8 +251,20 @@ jobs:
           $again | Select-Object -Last 4
           if (-not ($again | Select-String -SimpleMatch 'Atlanan: 7')) { throw 'İkinci çalıştırmada 7 fotoğraf atlanmalı' }
           if (Compare-Object $before (Get-Sources)) { throw 'Kaynak dosyalar değişti' }
-          $outputs = Get-ChildItem $root -Recurse -File -Filter *.jpg | Where-Object FullName -match '\\E_Okul\\' | Sort-Object Name
+          function Get-Outputs {
+            Get-ChildItem $root -Recurse -File -Filter *.jpg | Where-Object FullName -match '\\E_Okul\\' | Sort-Object Name
+          }
+          $kept = Join-Path $env:RUNNER_TEMP 'asil-ciktilar'
+          New-Item -ItemType Directory -Force $kept | Out-Null
+          Get-Outputs | ForEach-Object { Copy-Item -LiteralPath $_.FullName (Join-Path $kept "asil-$($_.Name)") -Force }
+          # İstenince arka plan temizlenir; karşılaştırma görselleri yalnız bu seçenekle üretilir.
+          $cleaned = & publish/komut-satiri/eokul-cli.exe $root --var-olan uzerine-yaz --arka-plan-temizle --karsilastirma publish/karsilastirma
+          $cleaned | Select-Object -Last 6
+          if (-not ($cleaned | Select-String -SimpleMatch 'Başarısız: 3 ')) { throw 'Temizlemede başarısız sayısı 3 olmalı' }
+          if (Compare-Object $before (Get-Sources)) { throw 'Kaynak dosyalar değişti' }
+          $outputs = Get-Outputs
           $outputs | Format-Table Name, Length
+          python scripts/gorsel-dok.py 0 (Get-ChildItem $kept -Filter *.jpg).FullName
           python scripts/gorsel-dok.py 0 $outputs.FullName
           python scripts/gorsel-dok.py 1500 (Get-ChildItem publish/karsilastirma -Filter *.jpg).FullName
           exit 0

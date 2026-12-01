@@ -24,12 +24,19 @@ Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulu
 Arka plan temizleme fotoğraf başına yaklaşık 1 GB bellek kullanır; fotoğraflar bu adımda sıraya girer.
 
 ## Uygulama
-`EOkulFotoStudio.exe`: klasör veya fotoğraf seçin (sürükle-bırak da olur). Sonuçlar ekranda denetlenir, gerekirse kırpma elle düzeltilir.
+`EOkulFotoStudio.exe`: klasör veya fotoğraf seçin (sürükle-bırak da olur). İlk işlemede fotoğraflar yalnız kırpılır; **arka plana dokunulmaz**. Sonuç ekranında:
+- **Arka Planı Temizle / Geri Al:** seçili fotoğraf için.
+- **Tümünün Arka Planını Temizle:** çıktısı olan bütün fotoğraflar için; "Durdur" ile bırakılabilir.
+- Kırpmayı elle düzeltirken **Arka planı temizle** kutusu işaretlenebilir.
+
+e-Okul beyaz fon istiyorsa yüklemeden önce temizleyin.
 
 ## Komut satırı aracı
 Fotoğraf klasörünü `Fotograflari-isle.bat` üzerine sürükleyip bırakın ya da:
 ```powershell
-eokul-cli.exe "D:\Fotograflar" --karsilastirma "D:\Denetim"
+eokul-cli.exe "D:\Fotograflar"
+# Arka planı da temizlemek ve öncesi/sonrası görselleri almak için:
+eokul-cli.exe "D:\Fotograflar" --arka-plan-temizle --karsilastirma "D:\Denetim"
 ```
 Çıktılar her klasörün içindeki `E_Okul` klasörüne yazılır; asıl dosyalar değiştirilmez. Karşılaştırma görsellerinde öğrenci yüzleri bulunur; işiniz bitince silin.
 

@@ -245,6 +245,135 @@ public sealed class ReviewScreenTests : IDisposable
     }
 
     [Fact]
+    public async Task The_background_is_removed_only_when_asked_and_can_be_brought_back()
+    {
+        _app.Photo("a.jpg", "iyi");
+        var results = await _app.RunFolder();
+        var item = results.Selected!;
+        var original = File.ReadAllBytes(_app.Output("a.jpg"));
+
+        item.HasCleanBackground.Should().BeFalse();
+        results.BackgroundText.Should().Be("Arka Planı Temizle");
+        results.CleanableCount.Should().Be(1);
+        await results.BackgroundCommand.Run();
+
+        item.HasCleanBackground.Should().BeTrue();
+        results.BackgroundText.Should().Be("Arka Planı Geri Al");
+        results.CleanableCount.Should().Be(0);
+        results.CleanAllCommand.CanExecute(null).Should().BeFalse();
+        File.ReadAllBytes(_app.Output("a.jpg")).SequenceEqual(original).Should().BeFalse();
+
+        // Yeniden üretim seçimi korur.
+        await results.RetryCommand.Run();
+        item.HasCleanBackground.Should().BeTrue();
+
+        await results.BackgroundCommand.Run();
+
+        item.HasCleanBackground.Should().BeFalse();
+        File.ReadAllBytes(_app.Output("a.jpg")).SequenceEqual(original).Should().BeTrue();
+        _app.Dialogs.Shown.Should().BeEmpty();
+        _app.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_background_that_cannot_be_removed_leaves_the_output_and_says_so()
+    {
+        _app.Photo("a.jpg", "iyi temizlenmez");
+        var results = await _app.RunFolder();
+        var original = File.ReadAllBytes(_app.Output("a.jpg"));
+
+        await results.BackgroundCommand.Run();
+
+        results.Selected!.Status.Should().Be(PhotoStatus.Success);
+        results.Selected.HasCleanBackground.Should().BeFalse();
+        File.ReadAllBytes(_app.Output("a.jpg")).SequenceEqual(original).Should().BeTrue();
+        _app.Dialogs.Shown.Should().Equal("Arka plan değiştirilemedi");
+        results.IsBusy.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task All_backgrounds_can_be_removed_at_once()
+    {
+        _app.Photo("a.jpg", "iyi");
+        _app.Photo("b.jpg", "bulanık");
+        _app.Photo("c.jpg", "iyi temizlenmez");
+        _app.Photo("d.jpg", "yüzsüz");
+        var results = await _app.RunFolder();
+        results.CleanableCount.Should().Be(3);
+        results.CleanAllText.Should().Be("Tümünün Arka Planını Temizle (3)");
+
+        await results.CleanAllCommand.Run();
+
+        results.Items.Where(i => i.HasCleanBackground).Select(i => i.FileName).Should().Equal("a.jpg", "b.jpg");
+        results.CleanableCount.Should().Be(1);
+        results.IsCleaningAll.Should().BeFalse();
+        results.IsBusy.Should().BeFalse();
+        File.Exists(_app.Output("c.jpg")).Should().BeTrue();
+        _app.Dialogs.Shown.Should().Equal("Bazı fotoğraflar temizlenemedi");
+        _app.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Removing_all_backgrounds_can_be_stopped()
+    {
+        _app.Photo("a.jpg", "iyi 1");
+        _app.Photo("b.jpg", "iyi 2");
+        var results = await _app.RunFolder();
+        var original = File.ReadAllBytes(_app.Output("a.jpg"));
+        using var gate = new ManualResetEventSlim();
+        _app.Studio.Before = (_, token) => gate.Wait(token);
+
+        var cleaning = results.CleanAllCommand.Run();
+        await Until(() => results.CleaningText.EndsWith("1 / 2", StringComparison.Ordinal), "ilk fotoğraf");
+        results.IsCleaningAll.Should().BeTrue();
+        results.NewCommand.CanExecute(null).Should().BeFalse();
+        results.BackgroundCommand.CanExecute(null).Should().BeFalse();
+        await results.StopCommand.Run();
+        await cleaning;
+
+        results.IsCleaningAll.Should().BeFalse();
+        results.CleanableCount.Should().Be(2);
+        results.NewCommand.CanExecute(null).Should().BeTrue();
+        File.ReadAllBytes(_app.Output("a.jpg")).SequenceEqual(original).Should().BeTrue();
+        _app.Dialogs.Shown.Should().BeEmpty();
+        _app.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_editor_can_remove_the_background_while_saving_the_frame()
+    {
+        _app.Photo("a.jpg", "iyi");
+        var results = await _app.RunFolder();
+        var item = results.Selected!;
+
+        var editing = results.EditCommand.Run();
+        var editor = (EditorViewModel)_app.Shell.Screen;
+        await editing;
+        await Until(() => editor.Preview is not null, "önizleme");
+        editor.RemoveBackground.Should().BeFalse();
+        editor.RemoveBackground = true;
+        await Until(() => editor.Preview?.Bgr[0] == 255, "temiz önizleme");
+        await editor.SaveCommand.Run();
+
+        item.HasCleanBackground.Should().BeTrue();
+        item.Entry!.ManuallyAdjusted.Should().BeTrue();
+
+        // Yeniden açılınca fotoğrafın durumu gelir; sonuç ekranından geri alınınca çerçeve korunur.
+        var frame = item.Entry.Crop;
+        var again = results.EditCommand.Run();
+        editor = (EditorViewModel)_app.Shell.Screen;
+        await again;
+        editor.RemoveBackground.Should().BeTrue();
+        await editor.CancelCommand.Run();
+        await results.BackgroundCommand.Run();
+
+        item.HasCleanBackground.Should().BeFalse();
+        item.Entry!.ManuallyAdjusted.Should().BeTrue();
+        item.Entry.Crop.Should().Be(frame);
+        _app.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Settings_reject_text_correct_the_range_and_return_to_the_screen()
     {
         var start = _app.Shell.Screen;

@@ -36,6 +36,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     private bool _previewRunning;
     private bool _previewStale;
     private bool _isSaving;
+    private bool _removeBackground;
     private int _face = -1;
 
     /// <param name="queue">"Kaydet ve Sonraki" ile gezilecek fotoğraflar.</param>
@@ -140,6 +141,16 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Önizleme ve kayıtta arka plan temizlensin mi? Her fotoğraf kendi durumuyla açılır.</summary>
+    public bool RemoveBackground
+    {
+        get => _removeBackground;
+        set
+        {
+            if (SetProperty(ref _removeBackground, value)) _ = UpdatePreviewAsync();
+        }
+    }
+
     public ICommand SaveCommand { get; }
     public ICommand ResetCommand { get; }
     public ICommand CancelCommand { get; }
@@ -157,10 +168,12 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         IsBusy = true;
         Message = "Fotoğraf açılıyor…";
         ClearPicture();
+        _removeBackground = item.HasCleanBackground;
+        OnPropertyChanged(nameof(RemoveBackground));
         try
         {
             var studio = await _context.Studio.GetAsync();
-            _options = PipelineOptions.From(_context.Settings.Current);
+            _options = PipelineOptions.From(_context.Settings.Current) with { RemoveBackground = RemoveBackground };
             var options = _options;
 
             var loaded = await InTurnAsync(() =>
@@ -307,9 +320,13 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         {
             var studio = await _context.Studio.GetAsync();
             var source = _source;
-            var options = _options;
-            var saved = await InTurnAsync(() => _context.Review.Save(
-                item.SourcePath, source, session.Render(crop), options, studio.ModelId, manual: true));
+            var options = _options with { RemoveBackground = RemoveBackground };
+            var saved = await InTurnAsync(() =>
+            {
+                session.RemoveBackground = options.RemoveBackground;
+                return _context.Review.Save(
+                    item.SourcePath, source, session.Render(crop), options, studio.ModelId, manual: true);
+            });
             SetSaving(false);
             if (generation != _generation) return;
             if (!saved.Saved)
@@ -382,8 +399,13 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
                 }
 
                 var generation = _generation;
-                var image = await InTurnAsync(
-                    () => ReferenceEquals(session, _session) ? session.Preview(crop) : null);
+                var removeBackground = RemoveBackground;
+                var image = await InTurnAsync(() =>
+                {
+                    if (!ReferenceEquals(session, _session)) return null;
+                    session.RemoveBackground = removeBackground;
+                    return session.Preview(crop);
+                });
                 if (generation != _generation) continue;
                 Preview = image;
                 if (image is null && Crop == crop)

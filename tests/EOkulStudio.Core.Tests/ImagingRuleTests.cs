@@ -284,6 +284,15 @@ public class RoiPlannerTests
     private static readonly RectD Face = new(900, 600, 200, 260);
 
     [Fact]
+    public void Padded_region_adds_a_small_margin_inside_the_picture()
+    {
+        RoiPlanner.Padded(new RotatedCrop(500, 500, 200, 300, 0), 2000, 2000)
+            .Should().Be(new PixelRect(380, 320, 240, 360));
+        RoiPlanner.Padded(new RotatedCrop(0, 0, 200, 300, 0), 2000, 2000)
+            .Should().Be(new PixelRect(0, 0, 120, 180));
+    }
+
+    [Fact]
     public void Region_covers_the_crop_and_the_shoulders()
     {
         var crop = new RotatedCrop(1000, 800, 500, 643, 10);
@@ -373,10 +382,15 @@ public class PipelineOptionTests
         var same = PipelineOptions.From(new AppSettings { AutoStart = false });
         var other = PipelineOptions.From(new AppSettings { JpegQuality = 90 });
 
-        first.Version.Should().MatchRegex("^1:[0-9a-f]{8}$");
+        first.Version.Should().MatchRegex("^2:[0-9a-f]{8}$");
         same.Version.Should().Be(first.Version);
         other.Version.Should().NotBe(first.Version);
+        (first with { RemoveBackground = true }).Version.Should().NotBe(first.Version);
     }
+
+    [Fact]
+    public void Background_is_left_alone_unless_asked() =>
+        PipelineOptions.From(new AppSettings()).RemoveBackground.Should().BeFalse();
 
     [Fact]
     public void Failed_result_has_no_output()

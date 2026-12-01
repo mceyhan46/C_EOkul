@@ -75,7 +75,10 @@
                         </Grid>
                     </Border>
 
-                    <Grid Margin="0,12,0,0" IsEnabled="{Binding HasCrop}">
+                    <CheckBox Content="Arka planı temizle" IsChecked="{Binding RemoveBackground}"
+                              HorizontalAlignment="Center" Margin="0,8,0,0" IsEnabled="{Binding HasCrop}" />
+
+                    <Grid Margin="0,8,0,0" IsEnabled="{Binding HasCrop}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />

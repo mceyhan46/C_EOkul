@@ -51,6 +51,7 @@ internal sealed class EditSession : IEditSession
         _image = image;
         _options = options;
         _rules = options.Crop.Normalized();
+        RemoveBackground = options.RemoveBackground;
         _found = analyzer.Locate(image);
         _measured = new FaceData?[_found.Count];
         Display = PhotoPipeline.Pixels(image, DisplaySide);
@@ -61,6 +62,9 @@ internal sealed class EditSession : IEditSession
     public int Height => _image.Height;
     public PixelImage Display { get; }
     public IReadOnlyList<RectD> Faces { get; }
+    public bool RemoveBackground { get; set; }
+
+    private PipelineOptions Current => _options with { RemoveBackground = RemoveBackground };
 
     public RotatedCrop AutoCrop(int face, CancellationToken cancellationToken = default)
     {
@@ -81,6 +85,12 @@ internal sealed class EditSession : IEditSession
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (!RemoveBackground)
+        {
+            using var original = Renderer.Original(_image, crop, _rules.TargetWidth, _rules.TargetHeight);
+            return Pixels(original);
+        }
 
         if (FindAuto(crop) is { } auto)
         {
@@ -117,22 +127,27 @@ internal sealed class EditSession : IEditSession
 
         if (FindAuto(crop) is { } auto)
         {
+            if (!RemoveBackground)
+                return PhotoPipeline.RenderOriginal(_image, auto.Plan, Current, cancellationToken);
             return auto.Matte is null
                 ? new PipelineResult(null, [IssueCode.BackgroundFailed], crop)
-                : _pipeline.Render(_image, Name, auto.Face, auto.Matte, auto.Plan, _options, cancellationToken);
+                : _pipeline.RenderCleaned(
+                    _image, Name, auto.Face, auto.Matte, auto.Plan, Current, cancellationToken);
         }
-
-        var (_, face) = Choose(crop, cancellationToken);
-        using var matte = _pipeline.FindMatte(_image, face, crop, cancellationToken);
-        if (matte is null) return new PipelineResult(null, [IssueCode.BackgroundFailed], crop);
 
         var overflow = crop.OverflowOutside(Width, Height);
         var issues = new List<IssueCode>();
         // Yarım pikselden küçük farklar yuvarlamadır.
         if (crop.Height < _rules.TargetHeight - 0.5) issues.Add(IssueCode.LowResolution);
         if (overflow.Bottom > CropPlanner.BottomOverflowTolerance) issues.Add(IssueCode.ShouldersCut);
-        return _pipeline.Render(
-            _image, Name, face, matte, new CropPlan(crop, issues, overflow), _options, cancellationToken);
+        var manual = new CropPlan(crop, issues, overflow);
+        if (!RemoveBackground) return PhotoPipeline.RenderOriginal(_image, manual, Current, cancellationToken);
+
+        var (_, face) = Choose(crop, cancellationToken);
+        using var matte = _pipeline.FindMatte(_image, face, crop, cancellationToken);
+        return matte is null
+            ? new PipelineResult(null, [IssueCode.BackgroundFailed], crop)
+            : _pipeline.RenderCleaned(_image, Name, face, matte, manual, Current, cancellationToken);
     }
 
     private Auto? FindAuto(RotatedCrop crop) => _auto.Values.FirstOrDefault(a => a.Plan.Crop == crop);
@@ -164,8 +179,10 @@ internal sealed class EditSession : IEditSession
     {
         using var output = Renderer.Output(
             composite, region, crop, _rules.TargetWidth, _rules.TargetHeight, Scalar.All(255));
-        return new PixelImage(output.Width, output.Height, Renderer.Bytes(output));
+        return Pixels(output);
     }
+
+    private static PixelImage Pixels(Mat output) => new(output.Width, output.Height, Renderer.Bytes(output));
 
     public void Dispose()
     {

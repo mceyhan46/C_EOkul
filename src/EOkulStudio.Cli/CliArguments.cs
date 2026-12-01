@@ -9,12 +9,14 @@ internal sealed record CliArguments(
     AppSettings Settings,
     bool Resuming,
     int? Workers,
-    string? ComparisonDirectory)
+    string? ComparisonDirectory,
+    bool RemoveBackground)
 {
     public const string Usage = """
         Kullanım: eokul-cli <klasör veya dosya>... [seçenekler]
 
           --alt-klasorsuz                      Alt klasörleri tarama
+          --arka-plan-temizle                  Arka planı temizleyip beyaz yap (varsayılan: dokunma)
           --var-olan atla|uzerine-yaz|sonek    Çıktı zaten varsa (varsayılan: atla)
           --devam                              Yarım kalan işi sürdür
           --calisan N                          Aynı anda işlenen fotoğraf sayısı (1-16)
@@ -22,6 +24,7 @@ internal sealed record CliArguments(
           --en-az-kb N                         En küçük dosya boyutu (varsayılan 20)
           --en-cok-kb N                        En büyük dosya boyutu (varsayılan 150)
           --karsilastirma <klasör>             Öncesi/sonrası görselleri bu klasöre yaz
+                                               (yalnız --arka-plan-temizle ile)
 
         Çıktılar her fotoğraf klasörünün içindeki E_Okul klasörüne yazılır; asıl dosyalar değiştirilmez.
         """;
@@ -32,6 +35,7 @@ internal sealed record CliArguments(
         var inputs = new List<string>();
         var settings = new AppSettings();
         var resuming = false;
+        var removeBackground = false;
         int? workers = null;
         string? comparison = null;
 
@@ -64,6 +68,9 @@ internal sealed record CliArguments(
                         },
                     };
                     break;
+                case "--arka-plan-temizle":
+                    removeBackground = true;
+                    break;
                 case "--devam":
                     resuming = true;
                     break;
@@ -91,8 +98,10 @@ internal sealed record CliArguments(
         }
 
         if (inputs.Count == 0) throw new ArgumentException("Klasör veya dosya verilmedi.");
+        if (comparison is not null && !removeBackground)
+            throw new ArgumentException("--karsilastirma yalnız --arka-plan-temizle ile kullanılır.");
         if (comparison is not null) CheckOutsideSources(Path.GetFullPath(comparison), inputs);
-        return new CliArguments(inputs, settings.Normalized(), resuming, workers, comparison);
+        return new CliArguments(inputs, settings.Normalized(), resuming, workers, comparison, removeBackground);
     }
 
     /// <summary>Karşılaştırma görselleri fotoğraf klasörlerine yazılmaz.</summary>

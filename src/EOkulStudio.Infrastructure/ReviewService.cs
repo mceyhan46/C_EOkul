@@ -52,7 +52,15 @@ public sealed class ReviewService(TimeProvider? timeProvider = null, Action<stri
     /// durumu "kontrol gerekli" yapmaz; çıktı üretilemezse eski sonuç olduğu gibi kalır.
     /// </param>
     public SaveResult Save(
-        string source, byte[] sourceBytes, PipelineResult result, PipelineOptions options, string modelId, bool manual)
+        string source, byte[] sourceBytes, PipelineResult result, PipelineOptions options, string modelId,
+        bool manual) =>
+        Save(source, sourceBytes, result, options, modelId, manual, seen: manual);
+
+    /// <param name="manual">Çerçeveyi kullanıcı belirledi (kayda yazılır).</param>
+    /// <param name="seen">Kullanıcı kaydedilen görüntüyü gördü.</param>
+    private SaveResult Save(
+        string source, byte[] sourceBytes, PipelineResult result, PipelineOptions options, string modelId,
+        bool manual, bool seen)
     {
         ArgumentNullException.ThrowIfNull(sourceBytes);
         ArgumentNullException.ThrowIfNull(result);
@@ -65,9 +73,9 @@ public sealed class ReviewService(TimeProvider? timeProvider = null, Action<stri
             issues.Add(IssueCode.ProcessingError);
             status = PhotoStatus.Failed;
         }
-        if (manual && status != PhotoStatus.Failed)
+        if (seen && status != PhotoStatus.Failed)
             status = issues.Contains(IssueCode.FileSizeOutOfRange) ? PhotoStatus.NeedsReview : PhotoStatus.Success;
-        if (manual && status == PhotoStatus.Failed) return new SaveResult(false, status, issues, null, null);
+        if (seen && status == PhotoStatus.Failed) return new SaveResult(false, status, issues, null, null);
 
         if (OutputLocation.IsFileInOutputTree(source)) return NotSaved(IssueCode.InsideOutputFolder);
         try
@@ -111,6 +119,7 @@ public sealed class ReviewService(TimeProvider? timeProvider = null, Action<stri
                 Issues = issues,
                 Crop = result.Crop,
                 ManuallyAdjusted = manual,
+                BackgroundRemoved = options.RemoveBackground,
                 ModelId = modelId,
                 SettingsVersion = options.Version,
                 UpdatedAt = _time.GetUtcNow(),
@@ -133,6 +142,65 @@ public sealed class ReviewService(TimeProvider? timeProvider = null, Action<stri
             return NotSaved(ex is OutputNotWritableException or UnauthorizedAccessException
                 ? IssueCode.OutputNotWritable
                 : IssueCode.ProcessingError);
+        }
+    }
+
+    /// <summary>
+    /// Duran çıktıyı arka planı temizlenmiş veya asıl haliyle yeniden üretir. Elle düzeltilmiş çerçeve korunur.
+    /// Yeni çıktı üretilemezse eski çıktı ve kaydı olduğu gibi kalır.
+    /// </summary>
+    /// <param name="options">İstenen durum <see cref="PipelineOptions.RemoveBackground"/> ile verilir.</param>
+    public SaveResult ChangeBackground(
+        IPhotoStudio studio, string source, RecordEntry entry, PipelineOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(studio);
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(options);
+        if (OutputLocation.IsFileInOutputTree(source)) return NotSaved(IssueCode.InsideOutputFolder);
+
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(source);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return NotSaved(IssueCode.FileNotFound);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            onError?.Invoke(source, ex);
+            return NotSaved(IssueCode.CorruptFile);
+        }
+
+        try
+        {
+            // Fotoğraf değiştiyse eski çerçeve geçersizdir; otomatik işlenir.
+            var unchanged = string.Equals(
+                entry.SourceSha256, Convert.ToHexString(SHA256.HashData(bytes)), StringComparison.OrdinalIgnoreCase);
+            var manual = unchanged && entry is { ManuallyAdjusted: true, Crop: not null };
+            PipelineResult result;
+            if (manual)
+            {
+                using var session = studio.Open(bytes, options, cancellationToken);
+                result = session.Render(entry.Crop!.Value, cancellationToken);
+            }
+            else
+            {
+                result = studio.Process(bytes, source, options, cancellationToken: cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (result.Jpeg is null) return new SaveResult(false, PhotoStatus.Failed, result.Issues, null, null);
+            // Elle düzeltilen çerçeve daha önce görüldü; yalnız emin olunmayan temizlik yeniden denetlenir.
+            var seen = manual && !result.Issues.Contains(IssueCode.UncertainBackground);
+            return Save(source, bytes, result, options, studio.ModelId, manual, seen);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            onError?.Invoke(source, ex);
+            return NotSaved(IssueCode.ProcessingError);
         }
     }
 

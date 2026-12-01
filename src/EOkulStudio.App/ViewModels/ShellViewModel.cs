@@ -35,6 +35,9 @@ public sealed class ShellViewModel : ObservableObject
         }
     }
 
+    /// <summary>Ayarlar açılıp ekran değişse de süren toplu temizlik kapanışta durdurulur.</summary>
+    private ResultsViewModel? _results;
+
     public bool CanOpenSettings => Screen is StartViewModel or ResultsViewModel;
 
     public ICommand OpenSettingsCommand { get; }
@@ -64,13 +67,14 @@ public sealed class ShellViewModel : ObservableObject
     /// <summary>Program kapanırken süren işi durdurur.</summary>
     public void Close()
     {
+        _results?.Stop();
         if (Screen is ProcessingViewModel processing) processing.Abort();
         if (Screen is EditorViewModel editor) editor.Dispose();
     }
 
     private StartViewModel NewStart() => new(_context, BeginAsync);
 
-    private ResultsViewModel NewResults(SessionResult result) => new(
+    private ResultsViewModel NewResults(SessionResult result) => _results = new(
         _context,
         result,
         () => Screen = NewStart(),

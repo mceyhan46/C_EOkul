@@ -21,8 +21,8 @@ public interface IPipelineInspector
 }
 
 /// <summary>
-/// Bir fotoğrafı sırayla işler: açma ve yön düzeltme, yüz bulma, arka plan maskesi, maske inceltme, renk arındırma
-/// ve beyaza oturtma, eğimi düzelterek kırpma, küçültme ve JPEG.
+/// Bir fotoğrafı sırayla işler: açma ve yön düzeltme, yüz bulma, kişi maskesi (baş tepesini ölçmek için), istenirse
+/// renk arındırma ve beyaza oturtma, eğimi düzelterek kırpma, küçültme ve JPEG.
 /// </summary>
 public sealed class PhotoPipeline : IPhotoStudio, IDisposable
 {
@@ -99,15 +99,17 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
             var found = _faces.Find(image, cancellationToken);
             if (found.Face is not { } face) return PipelineResult.Failed(found.Problem ?? IssueCode.NoFace);
 
+            // Maske, arka plan temizlenmeyecekse de baş tepesini (saç, başörtüsü) ölçmek için çıkarılır: iki
+            // seçenekte kırpma aynıdır.
             Enter(PipelineStage.RemovingBackground);
             var (matte, plan) = PlanFace(image, face, options.Crop.Normalized(), cancellationToken);
             using (matte)
             {
-                if (matte is null)
-                    return new PipelineResult(null, [IssueCode.BackgroundFailed], plan.Crop);
-
                 Enter(PipelineStage.Rendering);
-                return Render(image, sourceName, face, matte, plan, options, cancellationToken);
+                if (!options.RemoveBackground) return RenderOriginal(image, plan, options, cancellationToken);
+                return matte is null
+                    ? new PipelineResult(null, [IssueCode.BackgroundFailed], plan.Crop)
+                    : RenderCleaned(image, sourceName, face, matte, plan, options, cancellationToken);
             }
         }
     }
@@ -214,7 +216,18 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         return null;
     }
 
-    internal PipelineResult Render(
+    /// <summary>Arka plan olduğu gibi kalır.</summary>
+    internal static PipelineResult RenderOriginal(
+        Mat image, CropPlan plan, PipelineOptions options, CancellationToken cancellationToken)
+    {
+        var rules = options.Crop.Normalized();
+        cancellationToken.ThrowIfCancellationRequested();
+        using var output = Renderer.Original(image, plan.Crop, rules.TargetWidth, rules.TargetHeight);
+        return Finish(image, output, plan, options, plan.Issues.ToList());
+    }
+
+    /// <summary>Arka plan temizlenip beyaz yapılır.</summary>
+    internal PipelineResult RenderCleaned(
         Mat image, string sourceName, FaceData face, Matte matte, CropPlan plan, PipelineOptions options,
         CancellationToken cancellationToken)
     {
@@ -227,17 +240,26 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
         var stats = MeasureMatte(matte, face, plan.Crop, width, height);
 
         var issues = plan.Issues.ToList();
+        if (stats.IsDoubtful) issues.Add(IssueCode.UncertainBackground);
+        var result = Finish(image, output, plan, options, issues);
+
+        if (_inspector is not null)
+            Inspect(sourceName, matte, plan.Crop, unit, result.Jpeg!, width, height, stats, face.RollDegrees);
+
+        return result;
+    }
+
+    /// <summary>Netlik ve ışık denetimi, sonra boyut sınırlarına uyan JPEG.</summary>
+    private static PipelineResult Finish(
+        Mat image, Mat output, CropPlan plan, PipelineOptions options, List<IssueCode> issues)
+    {
         var quality = MeasureQuality(image, plan.Crop);
         if (quality.IsBlurry) issues.Add(IssueCode.Blurry);
         if (quality.IsDark) issues.Add(IssueCode.LowLight);
-        if (stats.IsDoubtful) issues.Add(IssueCode.UncertainBackground);
 
         var jpeg = JpegFile.Fit(
             q => Renderer.EncodeJpeg(output, q), options.JpegQuality, options.MinBytes, options.MaxBytes);
         if (!jpeg.WithinLimits) issues.Add(IssueCode.FileSizeOutOfRange);
-
-        if (_inspector is not null)
-            Inspect(sourceName, matte, plan.Crop, unit, jpeg.Data, width, height, stats, face.RollDegrees);
 
         return new PipelineResult(jpeg.Data, issues, plan.Crop);
     }

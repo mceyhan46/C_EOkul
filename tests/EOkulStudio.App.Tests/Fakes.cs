@@ -15,6 +15,7 @@ namespace EOkulStudio.Desktop.Tests;
 /// <summary>
 /// Sonucu kaynak dosyanın metnine göre belirlenen yapay görüntü işlemleri:
 /// "yüzsüz" başarısız, "bulanık" kontrol gerekli, "iki yüz" birden fazla yüz, diğerleri başarılı.
+/// İçinde "temizlenmez" geçen fotoğrafın arka planı ayrılamaz.
 /// </summary>
 internal sealed class FakeStudio : IPhotoStudio
 {
@@ -32,17 +33,25 @@ internal sealed class FakeStudio : IPhotoStudio
         Before?.Invoke(sourceName, cancellationToken);
         Processed.Enqueue(Path.GetFileName(sourceName));
         var text = Encoding.UTF8.GetString(source);
+        if (options.RemoveBackground && Uncleanable(source)) return PipelineResult.Failed(IssueCode.BackgroundFailed);
         if (text.StartsWith("yüzsüz", StringComparison.Ordinal)) return PipelineResult.Failed(IssueCode.NoFace);
         if (text.StartsWith("iki yüz", StringComparison.Ordinal))
             return PipelineResult.Failed(IssueCode.MultipleFaces);
         IReadOnlyList<IssueCode> issues = text.StartsWith("bulanık", StringComparison.Ordinal)
             ? [IssueCode.Blurry]
             : [];
-        return new PipelineResult(Jpeg(source), issues, new RotatedCrop(500, 400, 266, 342, 0));
+        return new PipelineResult(
+            Jpeg(options.RemoveBackground ? [.. source, 1] : source), issues, new RotatedCrop(500, 400, 266, 342, 0));
     }
 
     public IEditSession Open(byte[] source, PipelineOptions options, CancellationToken cancellationToken = default) =>
-        new FakeSession(source, Encoding.UTF8.GetString(source).StartsWith("iki yüz", StringComparison.Ordinal) ? 2 : 1);
+        new FakeSession(source, Encoding.UTF8.GetString(source).StartsWith("iki yüz", StringComparison.Ordinal) ? 2 : 1)
+        {
+            RemoveBackground = options.RemoveBackground,
+        };
+
+    public static bool Uncleanable(byte[] source) =>
+        Encoding.UTF8.GetString(source).Contains("temizlenmez", StringComparison.Ordinal);
 
     public PixelImage? Thumbnail(byte[] image, int maxSide) => new(2, 2, new byte[12]);
 
@@ -66,11 +75,20 @@ internal sealed class FakeSession(byte[] source, int faces) : IEditSession
     public RotatedCrop AutoCrop(int face, CancellationToken cancellationToken = default) =>
         new(250 + face * 450, 400, 266, 342, 0);
 
-    public PixelImage? Preview(RotatedCrop crop, CancellationToken cancellationToken = default) =>
-        new(1, 1, new byte[3]);
+    public bool RemoveBackground { get; set; }
 
-    public PipelineResult Render(RotatedCrop crop, CancellationToken cancellationToken = default) =>
-        new(FakeStudio.Jpeg([.. source, .. Encoding.UTF8.GetBytes(crop.ToString())]), [], crop);
+    private bool Fails => RemoveBackground && FakeStudio.Uncleanable(source);
+
+    /// <summary>Temizlenmiş önizleme beyaz (255), diğeri siyahtır.</summary>
+    public PixelImage? Preview(RotatedCrop crop, CancellationToken cancellationToken = default) =>
+        Fails ? null : new(1, 1, RemoveBackground ? [255, 255, 255] : new byte[3]);
+
+    public PipelineResult Render(RotatedCrop crop, CancellationToken cancellationToken = default)
+    {
+        if (Fails) return new PipelineResult(null, [IssueCode.BackgroundFailed], crop);
+        byte[] flag = RemoveBackground ? [1] : [];
+        return new(FakeStudio.Jpeg([.. source, .. Encoding.UTF8.GetBytes(crop.ToString()), .. flag]), [], crop);
+    }
 
     public void Dispose() => Disposed = true;
 }

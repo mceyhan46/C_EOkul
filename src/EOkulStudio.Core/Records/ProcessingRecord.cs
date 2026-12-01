@@ -20,6 +20,9 @@ public sealed record RecordEntry
 
     /// <summary>"Kontrol gerekli" sonucu kullanıcı görüp onayladı.</summary>
     public bool Approved { get; init; }
+
+    /// <summary>Çıktının arka planı temizlendi.</summary>
+    public bool BackgroundRemoved { get; init; }
     public string ModelId { get; init; } = string.Empty;
     public string SettingsVersion { get; init; } = string.Empty;
     public DateTimeOffset UpdatedAt { get; init; }
@@ -31,6 +34,13 @@ public sealed record RecordEntry
 
     [JsonIgnore]
     public bool HasOutput => Status is PhotoStatus.Success or PhotoStatus.NeedsReview;
+
+    /// <summary>
+    /// Duran çıktının arka planı temiz mi? İlk sürümün kayıtlarında (ayar sürümü "1:") her çıktı temizlenmişti.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasCleanBackground =>
+        HasOutput && (BackgroundRemoved || SettingsVersion.StartsWith("1:", StringComparison.Ordinal));
 
     /// <summary>Programın bu adla yazdığı dosyanın kaynak özeti; hiç yazmadıysa null.</summary>
     [JsonIgnore]

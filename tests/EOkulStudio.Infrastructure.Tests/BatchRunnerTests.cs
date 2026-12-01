@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using EOkulStudio.Core.Cropping;
 using EOkulStudio.Core.Files;
 using EOkulStudio.Core.Processing;
 using EOkulStudio.Core.Results;
@@ -58,6 +59,64 @@ internal sealed class FakePipeline : IPhotoPipeline
         int current;
         while (value > (current = Volatile.Read(ref target)))
             if (Interlocked.CompareExchange(ref target, value, current) == current) return;
+    }
+}
+
+/// <summary>Elle çerçeveli üretimi de olan yapay görüntü işlemleri.</summary>
+internal sealed class FakePhotoStudio : IPhotoStudio
+{
+    private readonly FakePipeline _pipeline = new();
+
+    /// <summary>Boş değilse her üretim bu sorunlarla biter.</summary>
+    public IReadOnlyList<IssueCode> Issues { get; set; } = [];
+
+    /// <summary>Üretim çıktı vermez.</summary>
+    public bool Fails { get; set; }
+
+    /// <summary>Her üretim: "otomatik" veya "çerçeve", arka plan seçimiyle.</summary>
+    public List<(string Kind, bool RemoveBackground, RotatedCrop? Crop)> Calls { get; } = [];
+
+    public string ModelId => _pipeline.ModelId;
+
+    public PipelineResult Process(
+        byte[] source, string sourceName, PipelineOptions options,
+        IProgress<PipelineStage>? progress = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Calls.Add(("otomatik", options.RemoveBackground, null));
+        return Result(source, options.RemoveBackground, null);
+    }
+
+    public IEditSession Open(byte[] source, PipelineOptions options, CancellationToken cancellationToken = default) =>
+        new Session(this, source, options.RemoveBackground);
+
+    public PixelImage? Thumbnail(byte[] image, int maxSide) => null;
+
+    private PipelineResult Result(byte[] source, bool removeBackground, RotatedCrop? crop) => Fails
+        ? PipelineResult.Failed(IssueCode.BackgroundFailed)
+        : new PipelineResult(
+            FakePipeline.Jpeg(133, 171, [.. source, (byte)(removeBackground ? 1 : 0)]), Issues,
+            crop ?? new RotatedCrop(1, 2, 133, 171, 0));
+
+    private sealed class Session(FakePhotoStudio studio, byte[] source, bool removeBackground) : IEditSession
+    {
+        public bool RemoveBackground { get; set; } = removeBackground;
+        public int Width => 1000;
+        public int Height => 800;
+        public PixelImage Display { get; } = new(1, 1, new byte[3]);
+        public IReadOnlyList<RectD> Faces { get; } = [];
+        public RotatedCrop AutoCrop(int face, CancellationToken cancellationToken = default) => default;
+        public PixelImage? Preview(RotatedCrop crop, CancellationToken cancellationToken = default) => null;
+
+        public PipelineResult Render(RotatedCrop crop, CancellationToken cancellationToken = default)
+        {
+            studio.Calls.Add(("çerçeve", RemoveBackground, crop));
+            return studio.Result(source, RemoveBackground, crop);
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }
 

@@ -120,6 +120,12 @@ public sealed class PhotoItemViewModel : ObservableObject
 
     public bool CanApprove => ReviewService.CanApprove(Entry);
 
+    /// <summary>Duran bir çıktının arka planı temizlenebilir veya geri alınabilir mi?</summary>
+    public bool CanChangeBackground => CanEdit && OutputPath is not null && Entry is { HasOutput: true };
+
+    /// <summary>Duran çıktının arka planı temiz mi?</summary>
+    public bool HasCleanBackground => Entry?.HasCleanBackground == true;
+
     /// <summary>Çıktı varsa çıktının, yoksa asıl fotoğrafın küçük resmi. Gerektiğinde yüklenir.</summary>
     public PixelImage? Thumbnail
     {

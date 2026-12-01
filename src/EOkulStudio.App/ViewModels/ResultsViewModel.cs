@@ -27,6 +27,8 @@ public sealed class ResultsViewModel : ObservableObject
     private PixelImage? _after;
     private bool _isBusy;
     private int _detail;
+    private CancellationTokenSource? _cleaning;
+    private string _cleaningText = string.Empty;
 
     public ResultsViewModel(
         StudioContext context,
@@ -47,6 +49,10 @@ public sealed class ResultsViewModel : ObservableObject
             () => Selected is { } item ? edit(this, item) : Task.CompletedTask,
             () => !IsBusy && Selected?.CanEdit == true);
         RetryCommand = new AsyncRelayCommand(RetryAsync, () => !IsBusy && Selected?.CanRetry == true);
+        BackgroundCommand = new AsyncRelayCommand(
+            ToggleBackgroundAsync, () => !IsBusy && Selected?.CanChangeBackground == true);
+        CleanAllCommand = new AsyncRelayCommand(CleanAllAsync, () => !IsBusy && CleanableCount > 0);
+        StopCommand = new RelayCommand(Stop, () => _cleaning is { IsCancellationRequested: false });
         OpenFolderCommand = new RelayCommand(OpenFolder, () => Selected is not null);
         NewCommand = new RelayCommand(newSession, () => !IsBusy);
         ResumeCommand = new AsyncRelayCommand(() => resume(_session), () => !IsBusy);
@@ -102,6 +108,7 @@ public sealed class ResultsViewModel : ObservableObject
             if (value is not null) value.IsSelected = true;
             OnPropertyChanged(nameof(HasSelection));
             OnPropertyChanged(nameof(SelectedRowIndex));
+            OnPropertyChanged(nameof(BackgroundText));
             RefreshCommands();
             _ = LoadDetailAsync();
         }
@@ -133,6 +140,26 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Seçili fotoğraf için yapılacak arka plan işlemi.</summary>
+    public string BackgroundText =>
+        Selected?.HasCleanBackground == true ? "Arka Planı Geri Al" : "Arka Planı Temizle";
+
+    /// <summary>Çıktısı olup arka planı henüz temizlenmemiş fotoğraf sayısı.</summary>
+    public int CleanableCount => Items.Count(IsCleanable);
+
+    public string CleanAllText => $"Tümünün Arka Planını Temizle ({CleanableCount})";
+
+    public bool IsCleaningAll => _cleaning is not null;
+
+    public string CleaningText
+    {
+        get => _cleaningText;
+        private set => SetProperty(ref _cleaningText, value);
+    }
+
+    public ICommand BackgroundCommand { get; }
+    public ICommand CleanAllCommand { get; }
+    public ICommand StopCommand { get; }
     public ICommand SelectCommand { get; }
     public ICommand FilterCommand { get; }
     public ICommand ApproveCommand { get; }
@@ -153,11 +180,26 @@ public sealed class ResultsViewModel : ObservableObject
     /// <summary>Bir fotoğrafın durumu değiştikten sonra sayaçları ve ayrıntıyı yeniler.</summary>
     public void Refresh()
     {
+        RefreshSummary();
+        _ = LoadDetailAsync();
+    }
+
+    /// <summary>Toplu temizliği süren fotoğraftan sonra bırakır.</summary>
+    public void Stop()
+    {
+        _cleaning?.Cancel();
+        ((IRelayCommand)StopCommand).NotifyCanExecuteChanged();
+    }
+
+    private void RefreshSummary()
+    {
         OnPropertyChanged(nameof(ReviewCount));
         OnPropertyChanged(nameof(FailedCount));
         OnPropertyChanged(nameof(SuccessCount));
+        OnPropertyChanged(nameof(CleanableCount));
+        OnPropertyChanged(nameof(CleanAllText));
+        OnPropertyChanged(nameof(BackgroundText));
         RefreshCommands();
-        _ = LoadDetailAsync();
     }
 
     private void ApplyFilter(StatusFilter filter)
@@ -232,7 +274,8 @@ public sealed class ResultsViewModel : ObservableObject
         try
         {
             var studio = await _context.Studio.GetAsync();
-            var options = PipelineOptions.From(_context.Settings.Current);
+            // Yeniden üretim, fotoğrafın arka plan seçimini korur.
+            var options = Options(item.HasCleanBackground);
             var saved = await Task.Run(() =>
             {
                 if (OutputLocation.IsFileInOutputTree(item.SourcePath))
@@ -269,6 +312,105 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
+    private static bool IsCleanable(PhotoItemViewModel item) =>
+        item is { CanChangeBackground: true, HasCleanBackground: false };
+
+    private PipelineOptions Options(bool removeBackground) =>
+        PipelineOptions.From(_context.Settings.Current) with { RemoveBackground = removeBackground };
+
+    private async Task ToggleBackgroundAsync()
+    {
+        if (Selected is not { CanChangeBackground: true } item) return;
+        IsBusy = true;
+        SaveResult? failed = null;
+        try
+        {
+            var studio = await _context.Studio.GetAsync();
+            var saved = await ChangeBackgroundAsync(
+                studio, item, Options(!item.HasCleanBackground), CancellationToken.None);
+            if (!saved.Saved) failed = saved;
+        }
+        catch (Exception ex)
+        {
+            _context.OnError(item.SourcePath, ex);
+            failed = Unsaved(IssueCode.ProcessingError);
+        }
+        finally
+        {
+            IsBusy = false;
+            Refresh();
+        }
+
+        if (failed is null) return;
+        var info = IssueCatalog.Get(failed.Issues.Count > 0 ? failed.Issues[0] : IssueCode.ProcessingError);
+        await _context.Dialogs.ShowAsync(
+            "Arka plan değiştirilemedi", $"{info.Message} {info.Action} Eski çıktı olduğu gibi duruyor.");
+    }
+
+    private async Task CleanAllAsync()
+    {
+        var items = Items.Where(IsCleanable).ToList();
+        if (items.Count == 0) return;
+
+        using var cancel = new CancellationTokenSource();
+        _cleaning = cancel;
+        CleaningText = "Arka plan temizleme hazırlanıyor…";
+        OnPropertyChanged(nameof(IsCleaningAll));
+        IsBusy = true;
+        ((IRelayCommand)StopCommand).NotifyCanExecuteChanged();
+        var failed = 0;
+        try
+        {
+            var studio = await _context.Studio.GetAsync();
+            var options = Options(removeBackground: true);
+            for (var i = 0; i < items.Count && !cancel.IsCancellationRequested; i++)
+            {
+                CleaningText = $"Arka plan temizleniyor: {i + 1} / {items.Count}";
+                var saved = await ChangeBackgroundAsync(studio, items[i], options, cancel.Token);
+                if (!saved.Saved) failed++;
+                RefreshSummary();
+                if (ReferenceEquals(items[i], Selected)) _ = LoadDetailAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Durduruldu: süren fotoğrafın eski çıktısı duruyor.
+        }
+        catch (Exception ex)
+        {
+            _context.OnError("toplu arka plan temizleme", ex);
+            await _context.Dialogs.ShowAsync(
+                "Arka plan temizlenemedi", "Beklenmeyen bir hata oluştu. Ayrıntı program günlüğünde.");
+        }
+        finally
+        {
+            _cleaning = null;
+            OnPropertyChanged(nameof(IsCleaningAll));
+            ((IRelayCommand)StopCommand).NotifyCanExecuteChanged();
+            IsBusy = false;
+            RefreshSummary();
+        }
+
+        if (failed > 0)
+        {
+            await _context.Dialogs.ShowAsync(
+                "Bazı fotoğraflar temizlenemedi",
+                $"{failed} fotoğrafın arka planı temizlenemedi; bu fotoğrafların çıktısı olduğu gibi duruyor.");
+        }
+    }
+
+    /// <summary>Yeni çıktı kaydedilemezse listedeki sonuç değişmez.</summary>
+    private async Task<SaveResult> ChangeBackgroundAsync(
+        IPhotoStudio studio, PhotoItemViewModel item, PipelineOptions options, CancellationToken cancellationToken)
+    {
+        var entry = item.Entry!;
+        var saved = await Task.Run(
+            () => _context.Review.ChangeBackground(studio, item.SourcePath, entry, options, cancellationToken),
+            cancellationToken);
+        if (saved.Saved) item.Update(saved.Status, saved.Issues, saved.Entry, saved.OutputPath);
+        return saved;
+    }
+
     private static SaveResult Unsaved(IssueCode reason) => new(false, PhotoStatus.Failed, [reason], null, null);
 
     private void OpenFolder()
@@ -282,7 +424,9 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void RefreshCommands()
     {
-        foreach (var command in (ICommand?[])[ApproveCommand, EditCommand, RetryCommand, OpenFolderCommand, NewCommand, ResumeCommand])
+        foreach (var command in (ICommand?[])[
+            ApproveCommand, EditCommand, RetryCommand, BackgroundCommand, CleanAllCommand, OpenFolderCommand,
+            NewCommand, ResumeCommand])
         {
             if (command is IRelayCommand relay) relay.NotifyCanExecuteChanged();
         }

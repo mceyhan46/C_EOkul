@@ -6,9 +6,8 @@ if "%~1"=="" (
   pause
   exit /b 2
 )
-"%~dp0eokul-cli.exe" %* --karsilastirma "%~dp0karsilastirma"
+"%~dp0eokul-cli.exe" %*
 echo.
 echo Ciktilar: her klasorun icindeki E_Okul
-echo Karsilastirma gorselleri: "%~dp0karsilastirma"
-echo Not: karsilastirma gorsellerinde ogrenci yuzleri vardir; isiniz bitince silin.
+echo Arka plan oldugu gibi birakildi. Temizlemek icin uygulamayi kullanin.
 pause

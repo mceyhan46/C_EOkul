@@ -40,21 +40,7 @@ internal static class Matting
         IMattingModel model, Mat source, FaceData face, PixelRect region, double scale,
         CancellationToken cancellationToken)
     {
-        var image = new Mat();
-        using (var view = new Mat(source, new Rect(region.X, region.Y, region.Width, region.Height)))
-        {
-            if (scale < 1)
-            {
-                var size = new Size(
-                    Math.Max(1, (int)Math.Round(region.Width * scale)),
-                    Math.Max(1, (int)Math.Round(region.Height * scale)));
-                Cv2.Resize(view, image, size, 0, 0, InterpolationFlags.Area);
-            }
-            else
-            {
-                view.CopyTo(image);
-            }
-        }
+        var image = Renderer.Cut(source, region, scale);
 
         var alpha = new Mat();
         var keep = false;

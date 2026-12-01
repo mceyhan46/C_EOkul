@@ -15,10 +15,11 @@ internal static class Renderer
 
     /// <summary>
     /// Bölge görüntüsünden çıktıyı üretir: önce küçültme, sonra 2 kat boyutta döndürerek kesme, alan ortalamasıyla
-    /// hedefe indirme ve hafif keskinleştirme. Görüntünün dışında kalan yer <paramref name="fill"/> olur.
+    /// hedefe indirme ve hafif keskinleştirme.
     /// </summary>
+    /// <param name="fill">Görüntünün dışında kalan yerin rengi; null ise kenar pikselleri uzatılır.</param>
     public static Mat Output(
-        Mat composite, PixelRect region, RotatedCrop crop, int width, int height, Scalar fill, bool sharpen = true)
+        Mat composite, PixelRect region, RotatedCrop crop, int width, int height, Scalar? fill, bool sharpen = true)
     {
         var workScale = (double)composite.Height / region.Height;
         var shrink = Math.Min(1.0, Supersample * height / (crop.Height * workScale));
@@ -38,7 +39,7 @@ internal static class Renderer
     /// <summary>Kırpmayı verilen boyuta döndürerek keser. <paramref name="image"/> bölgenin ölçekli görüntüsüdür.</summary>
     public static Mat Warp(
         Mat image, PixelRect region, RotatedCrop crop, int width, int height, InterpolationFlags interpolation,
-        Scalar fill)
+        Scalar? fill)
     {
         var values = crop.OutputToImageMatrix(
             width, height, new PointD(region.X, region.Y),
@@ -50,8 +51,36 @@ internal static class Renderer
 
         var result = new Mat();
         Cv2.WarpAffine(image, result, matrix, new Size(width, height),
-            interpolation | InterpolationFlags.WarpInverseMap, BorderTypes.Constant, fill);
+            interpolation | InterpolationFlags.WarpInverseMap,
+            fill is null ? BorderTypes.Replicate : BorderTypes.Constant, fill ?? default);
         return result;
+    }
+
+    /// <summary>Kaynaktan bölgeyi kopyalar; ölçek 1'den küçükse küçültür.</summary>
+    public static Mat Cut(Mat source, PixelRect region, double scale)
+    {
+        var image = new Mat();
+        using var view = new Mat(source, new Rect(region.X, region.Y, region.Width, region.Height));
+        if (scale < 1)
+        {
+            var size = new Size(
+                Math.Max(1, (int)Math.Round(region.Width * scale)),
+                Math.Max(1, (int)Math.Round(region.Height * scale)));
+            Cv2.Resize(view, image, size, 0, 0, InterpolationFlags.Area);
+        }
+        else
+        {
+            view.CopyTo(image);
+        }
+        return image;
+    }
+
+    /// <summary>Arka plan temizlenmeden, kaynaktan doğrudan kırpılmış çıktı.</summary>
+    public static Mat Original(Mat source, RotatedCrop crop, int width, int height)
+    {
+        var region = RoiPlanner.Padded(crop, source.Width, source.Height);
+        using var image = Cut(source, region, RoiPlanner.WorkingScale(crop.Height));
+        return Output(image, region, crop, width, height, fill: null);
     }
 
     /// <summary>Gürültü, büyük görüntünün orta bölümünde (yüz) ölçülür; beyaz zemin ölçümü yanıltır.</summary>

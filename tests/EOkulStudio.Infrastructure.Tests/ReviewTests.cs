@@ -16,6 +16,22 @@ public sealed class BatchEntryTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_record_tells_whether_the_background_was_removed(bool removeBackground)
+    {
+        var photo = _temp.File("a.jpg", "a");
+        var options = new BatchOptions(
+            PipelineOptions.From(new AppSettings()) with { RemoveBackground = removeBackground },
+            ExistingOutputPolicy.Skip);
+
+        var results = await new BatchRunner(_pipeline)
+            .RunAsync([photo], options, null, TestContext.Current.CancellationToken);
+
+        results.Single().Entry!.BackgroundRemoved.Should().Be(removeBackground);
+    }
+
     private async Task<BatchItem> Run(string photo, ExistingOutputPolicy policy = ExistingOutputPolicy.Skip, bool keepManual = false)
     {
         var options = new BatchOptions(PipelineOptions.From(new AppSettings()), policy, KeepManual: keepManual);
@@ -87,6 +103,109 @@ public sealed class ReviewServiceTests : IDisposable
 
     private SaveResult Save(string photo, PipelineResult result, bool manual = true) =>
         Service().Save(photo, File.ReadAllBytes(photo), result, Pipeline, "sahte", manual);
+
+    private SaveResult Change(FakePhotoStudio studio, string photo, bool removeBackground) =>
+        Service().ChangeBackground(
+            studio, photo, Store().Load().Record.Find(Path.GetFileName(photo))!,
+            Pipeline with { RemoveBackground = removeBackground }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public void Background_can_be_removed_and_brought_back()
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("ilk"), manual: false);
+        var studio = new FakePhotoStudio();
+
+        var cleaned = Change(studio, photo, removeBackground: true);
+        var afterCleaning = File.ReadAllBytes(Output("a.jpg"));
+        var restored = Change(studio, photo, removeBackground: false);
+
+        cleaned.Saved.Should().BeTrue();
+        cleaned.Entry!.BackgroundRemoved.Should().BeTrue();
+        cleaned.Entry.ManuallyAdjusted.Should().BeFalse();
+        restored.Entry!.HasCleanBackground.Should().BeFalse();
+        File.ReadAllBytes(Output("a.jpg")).SequenceEqual(afterCleaning).Should().BeFalse();
+        studio.Calls.Select(c => (c.Kind, c.RemoveBackground))
+            .Should().Equal(("otomatik", true), ("otomatik", false));
+        Directory.GetFiles(_temp.Combine("E_Okul"), "*.jpg").Should().ContainSingle();
+        File.ReadAllText(photo).Should().Be("asıl");
+        _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Changing_the_background_keeps_the_manual_frame()
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("elle", IssueCode.LowResolution));
+        var studio = new FakePhotoStudio { Issues = [IssueCode.LowResolution] };
+
+        var saved = Change(studio, photo, removeBackground: true);
+
+        studio.Calls.Should().Equal(("çerçeve", true, (RotatedCrop?)Crop));
+        saved.Status.Should().Be(PhotoStatus.Success);
+        saved.Entry!.ManuallyAdjusted.Should().BeTrue();
+        saved.Entry.Crop.Should().Be(Crop);
+    }
+
+    [Fact]
+    public void An_uncertain_cleaning_of_a_manual_frame_needs_review()
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("elle"));
+        var studio = new FakePhotoStudio { Issues = [IssueCode.UncertainBackground] };
+
+        var saved = Change(studio, photo, removeBackground: true);
+
+        saved.Status.Should().Be(PhotoStatus.NeedsReview);
+        saved.Entry!.ManuallyAdjusted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_changed_source_is_processed_automatically()
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("elle"));
+        File.WriteAllText(photo, "yeni");
+        var studio = new FakePhotoStudio();
+
+        var saved = Change(studio, photo, removeBackground: true);
+
+        studio.Calls.Select(c => c.Kind).Should().Equal("otomatik");
+        saved.Entry!.ManuallyAdjusted.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_old_output_stays_when_the_background_cannot_be_removed(bool manual)
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("ilk"), manual);
+        var before = File.ReadAllBytes(Output("a.jpg"));
+
+        var saved = Change(new FakePhotoStudio { Fails = true }, photo, removeBackground: true);
+
+        saved.Saved.Should().BeFalse();
+        saved.Issues.Should().Equal(IssueCode.BackgroundFailed);
+        File.ReadAllBytes(Output("a.jpg")).Should().Equal(before);
+        Store().Load().Record.Find("a.jpg")!.HasCleanBackground.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_missing_source_cannot_be_changed()
+    {
+        var photo = _temp.File("a.jpg", "asıl");
+        Save(photo, Result("ilk"));
+        var entry = Store().Load().Record.Find("a.jpg")!;
+        File.Delete(photo);
+
+        var saved = Service().ChangeBackground(
+            new FakePhotoStudio(), photo, entry, Pipeline, TestContext.Current.CancellationToken);
+
+        saved.Saved.Should().BeFalse();
+        saved.Issues.Should().Equal(IssueCode.FileNotFound);
+        File.Exists(Output("a.jpg")).Should().BeTrue();
+    }
 
     [Fact]
     public void Manual_save_writes_the_output_and_records_it_as_adjusted()

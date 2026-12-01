@@ -44,6 +44,10 @@ public static class RoiPlanner
             sourceWidth, sourceHeight);
     }
 
+    /// <summary>Kırpma alanı ve çevresindeki küçük pay: arka plan temizlenmeyecekse yalnız bu bölge gerekir.</summary>
+    public static PixelRect Padded(RotatedCrop crop, int sourceWidth, int sourceHeight) =>
+        Clip(Bounds(crop, CropMargin), sourceWidth, sourceHeight);
+
     /// <summary>Kırpma alanının görüntü içinde kalan kısmını saran dikdörtgen.</summary>
     public static PixelRect CropBounds(RotatedCrop crop, int sourceWidth, int sourceHeight) =>
         Clip(Bounds(crop, 0), sourceWidth, sourceHeight);

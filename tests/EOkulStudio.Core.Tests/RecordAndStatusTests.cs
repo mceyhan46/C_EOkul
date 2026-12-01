@@ -138,6 +138,17 @@ public class ProcessingRecordTests
     private static RecordEntry Entry(string name, PhotoStatus status = PhotoStatus.Success) =>
         new() { SourceName = name, SourceSha256 = "abc", OutputName = name, Status = status };
 
+    [Theory]
+    [InlineData("2:0a0b0c0d", false, PhotoStatus.Success, false)]
+    [InlineData("2:0a0b0c0d", true, PhotoStatus.NeedsReview, true)]
+    // İlk sürüm her çıktının arka planını temizliyordu ve kayda ayrıca yazmıyordu.
+    [InlineData("1:0a0b0c0d", false, PhotoStatus.Success, true)]
+    [InlineData("1:0a0b0c0d", false, PhotoStatus.Failed, false)]
+    public void Record_knows_whether_the_output_background_is_clean(
+        string version, bool removed, PhotoStatus status, bool expected) =>
+        (Entry("a.jpg", status) with { SettingsVersion = version, BackgroundRemoved = removed })
+            .HasCleanBackground.Should().Be(expected);
+
     [Fact]
     public void Adding_an_entry_replaces_the_same_source_and_keeps_order()
     {

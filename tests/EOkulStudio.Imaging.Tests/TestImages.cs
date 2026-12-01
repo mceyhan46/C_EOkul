@@ -36,7 +36,12 @@ public sealed class PipelineFixture : IDisposable
 
     public PipelineFixture() => Pipeline = PhotoPipeline.Create(AppContext.BaseDirectory, 2, Inspector);
 
-    internal static PipelineOptions Options { get; } = PipelineOptions.From(new AppSettings());
+    /// <summary>Arka planı temizleyen ayarlar; çıktı ve maske sınamalarının çoğu bunu ister.</summary>
+    internal static PipelineOptions Options { get; } =
+        PipelineOptions.From(new AppSettings()) with { RemoveBackground = true };
+
+    /// <summary>Programın ilk işlemedeki ayarı: arka plana dokunulmaz.</summary>
+    internal static PipelineOptions Keep { get; } = Options with { RemoveBackground = false };
 
     internal PipelineResult Run(byte[] source, string name = "örnek", PipelineOptions? options = null) =>
         Pipeline.Process(source, name, options ?? Options);
