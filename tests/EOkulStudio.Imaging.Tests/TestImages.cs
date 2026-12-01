@@ -30,7 +30,7 @@ internal sealed class RecordingInspector : IPipelineInspector
 }
 
 /// <summary>
-/// Modeller bütün sınıflar için bir kez yüklenir; böylece arka plan modeli (çalışırken yaklaşık 2,3 GB) testlerde
+/// Modeller bütün sınıflar için bir kez yüklenir; böylece arka plan modeli (çalışırken yaklaşık 2 GB) testlerde
 /// aynı anda birkaç kez çalışmaz.
 /// </summary>
 public sealed class PipelineFixture : IDisposable

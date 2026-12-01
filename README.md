@@ -21,7 +21,7 @@ Var olan öğrenci fotoğraflarını toplu olarak 133x171 vesikalığa dönüşt
 ## Çalıştırmak için
 Windows 11 (64 bit) ve **.NET 10 Desktop Runtime (x64)** gerekir; bir kez kurulur ([indirme sayfası](https://dotnet.microsoft.com/download/dotnet/10.0)). Programın çalışması için internet gerekmez. Paket, exe ile yanındaki DLL'ler ve `models` klasöründen oluşur; birlikte kalmalıdır.
 
-Arka plan temizleme fotoğraf başına yaklaşık 1 GB bellek kullanır; fotoğraflar bu adımda sıraya girer.
+Arka plan modeli (1024 giriş) çalışırken yaklaşık 2 GB bellek kullanılır; fotoğraflar bu adımda sıraya girer. Model, baş tepesini ölçmek için ilk işlemede de çalışır.
 
 ## Uygulama
 `EOkulFotoStudio.exe`: klasör veya fotoğraf seçin (sürükle-bırak da olur). İlk işlemede fotoğraflar yalnız kırpılır; **arka plana dokunulmaz**. Sonuç ekranında:
