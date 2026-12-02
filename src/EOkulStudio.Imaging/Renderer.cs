@@ -24,9 +24,9 @@ internal static class Renderer
         var workScale = (double)composite.Height / region.Height;
         var shrink = Math.Min(1.0, Supersample * height / (crop.Height * workScale));
 
-        using var prepared = new Mat();
-        if (shrink < 1) Cv2.Resize(composite, prepared, default, shrink, shrink, InterpolationFlags.Area);
-        else composite.CopyTo(prepared);
+        using var shrunk = shrink < 1 ? new Mat() : null;
+        if (shrunk is not null) Cv2.Resize(composite, shrunk, default, shrink, shrink, InterpolationFlags.Area);
+        var prepared = shrunk ?? composite;
 
         using var large = Warp(prepared, region, crop, width * Supersample, height * Supersample,
             InterpolationFlags.Cubic, fill);

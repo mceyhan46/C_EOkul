@@ -20,6 +20,29 @@ public sealed class SafeFileWriterTests : IDisposable
     }
 
     [Fact]
+    public void Stale_temporary_files_are_deleted_but_recent_ones_and_other_files_are_kept()
+    {
+        var stale = _temp.File(SafeFileWriter.TemporaryPrefix + "eski.tmp");
+        var recent = _temp.File(SafeFileWriter.TemporaryPrefix + "yeni.tmp");
+        var other = _temp.File("a.jpg");
+        File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddHours(-3));
+
+        SafeFileWriter.DeleteStale(_temp.Path, TimeSpan.FromHours(1));
+
+        File.Exists(stale).Should().BeFalse();
+        File.Exists(recent).Should().BeTrue();
+        File.Exists(other).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Deleting_stale_files_of_a_missing_folder_does_nothing()
+    {
+        var act = () => SafeFileWriter.DeleteStale(_temp.Combine("yok"), TimeSpan.Zero);
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public void Existing_file_is_kept_unless_overwriting()
     {
         var target = _temp.File("a.jpg", "eski");

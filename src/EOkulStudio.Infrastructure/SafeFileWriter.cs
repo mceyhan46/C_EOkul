@@ -37,6 +37,27 @@ public static class SafeFileWriter
         }
     }
 
+    /// <summary>
+    /// Süreç yazım sırasında ölürse (elektrik kesintisi, görev sonlandırma) kalan geçici dosyaları siler. Başka bir
+    /// süreç yazıyor olabileceğinden yalnız <paramref name="olderThan"/> süresinden eski dosyalara dokunulur.
+    /// </summary>
+    public static void DeleteStale(string directory, TimeSpan olderThan)
+    {
+        try
+        {
+            if (!Directory.Exists(directory)) return;
+            var limit = DateTime.UtcNow - olderThan;
+            foreach (var path in Directory.EnumerateFiles(directory, TemporaryPrefix + "*.tmp"))
+            {
+                if (File.GetLastWriteTimeUtc(path) < limit) TryDelete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Temizlik en iyi çabadır; işlemeyi durdurmaz.
+        }
+    }
+
     private static void TryDelete(string path)
     {
         try

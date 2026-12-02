@@ -32,6 +32,9 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     /// <summary>Saç tepesi ölçülmeden önce yüzün üstünde maskeye katılan boşluk (yüz birimi).</summary>
     private const double HeadroomUnits = 1.0;
 
+    /// <summary>İlk maskenin, dar bölgenin ayrıntısına oranı bundan düşük değilse maske yenilenmez.</summary>
+    private const double SufficientDetail = 0.9;
+
     private static readonly Scalar White = Scalar.All(255);
     private static readonly Scalar Dark = new(60, 40, 30);
 
@@ -56,17 +59,32 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     public string ModelId { get; }
 
     /// <summary>Modelleri program klasöründen yükler.</summary>
-    /// <param name="modelThreads">Bir model çalıştırmasının kullanacağı iş parçacığı sayısı.</param>
+    /// <param name="modelThreads">
+    /// Yüz modellerinin bir çalıştırmada kullanacağı iş parçacığı sayısı. Arka plan modeli çalıştırmaları sıraya
+    /// alındığı için her seferinde bütün çekirdekleri kullanır.
+    /// </param>
     public static PhotoPipeline Create(string baseDirectory, int modelThreads, IPipelineInspector? inspector = null)
     {
         NativeRuntime.PreloadVcRuntime(baseDirectory);
         var store = ModelStore.InDirectory(baseDirectory);
         var face = store.Load(ModelStore.FaceFile);
         var matting = new BiRefNetModel(store.Load(ModelStore.MattingFile));
-        var landmarks = new FaceLandmarker(store.Load(ModelStore.LandmarkFile), modelThreads);
-        Cv2.SetNumThreads(Math.Max(1, modelThreads));
-        return new PhotoPipeline(
-            new FaceDetector(face, modelThreads), matting, $"{matting.Id} {face.Id} {landmarks.Id}", inspector, landmarks);
+        FaceLandmarker? landmarks = null;
+        try
+        {
+            landmarks = new FaceLandmarker(store.Load(ModelStore.LandmarkFile), modelThreads);
+            Cv2.SetNumThreads(Math.Max(1, modelThreads));
+            return new PhotoPipeline(
+                new FaceDetector(face, modelThreads), matting, $"{matting.Id} {face.Id} {landmarks.Id}", inspector,
+                landmarks);
+        }
+        catch
+        {
+            // Açılmış oturumlar (yüzlerce MB) başlangıç hatasında sızmasın.
+            landmarks?.Dispose();
+            matting.Dispose();
+            throw;
+        }
     }
 
     public PipelineResult Process(
@@ -233,15 +251,18 @@ public sealed class PhotoPipeline : IPhotoStudio, IDisposable
     }
 
     /// <summary>
-    /// Kesinleşen kırpma için maskeyi, ilk (saç tepesini ölçen) bölge bundan geniş ya da yüksek kalıyorsa dar
-    /// bölgede yeniden çıkarır. Yeni maske çıkmazsa eski kalır; o zaman null döner.
+    /// Kesinleşen kırpma için maskeyi, ilk (saç tepesini ölçen) maske kırpmayı yeterli ayrıntıyla kapsamıyorsa dar
+    /// bölgede yeniden çıkarır. Küçük fotoğraflarda ilk maske de kaynağın tam çözünürlüğündedir; o zaman model bir
+    /// daha çalıştırılmaz. Yeni maske çıkmazsa eski kalır; o zaman null döner.
     /// </summary>
     internal Matte? Refine(
         Mat image, FaceData face, Matte? measured, RotatedCrop crop, CancellationToken cancellationToken)
     {
         if (measured is null) return null;
         var region = RoiPlanner.Tight(crop, image.Width, image.Height);
-        if (region == measured.Region) return null;
+        var enough = measured.Region.Contains(RoiPlanner.CropBounds(crop, image.Width, image.Height))
+            && measured.ScaleY >= SufficientDetail * RoiPlanner.MatteScale(region);
+        if (enough) return null;
         return Matting.Compute(_matting, image, face, region, RoiPlanner.MatteScale(region), cancellationToken);
     }
 

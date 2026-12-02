@@ -142,6 +142,12 @@ public sealed class BatchRunner(
         public List<RecordEntry> Unsaved { get; } = [];
     }
 
+    /// <summary>Kaynak fotoğraf için en büyük dosya boyutu.</summary>
+    private const long MaxSourceBytes = 100L * 1024 * 1024;
+
+    /// <summary>Bundan eski artık geçici dosyalar (yarım kalmış yazımlar) silinir.</summary>
+    private static readonly TimeSpan StaleTemporaryAge = TimeSpan.FromHours(1);
+
     private Folder OpenFolder(string directory, IEnumerable<string> batchFiles)
     {
         var outputDirectory = Path.Combine(directory, OutputLocation.FolderName);
@@ -153,6 +159,7 @@ public sealed class BatchRunner(
             linked = FolderLinks.IsLink(new DirectoryInfo(outputDirectory));
             if (!linked)
             {
+                SafeFileWriter.DeleteStale(outputDirectory, StaleTemporaryAge);
                 var loaded = store.Load();
                 record = loaded.Record;
                 if (loaded.WasCorrupt)
@@ -190,6 +197,8 @@ public sealed class BatchRunner(
         try
         {
             using var stream = SourceFiles.OpenRead(source);
+            // Dev dosya (bozuk ya da yanlış türde) belleği tüketmesin; çözücü de piksel sınırı uygular.
+            if (stream.Length > MaxSourceBytes) return Fail(IssueCode.CorruptFile);
             bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
         }
