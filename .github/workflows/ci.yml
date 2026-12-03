@@ -336,8 +336,21 @@ jobs:
           $app = Join-Path $root 'Program'
           $data = Join-Path $root 'Veri'
           New-Item -ItemType Directory -Force $root | Out-Null
-          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$app`"", "/LOG=`"$root\kurulum.log`"" -PassThru -Wait
-          if ($p.ExitCode -ne 0) { Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Kurulum çıkış kodu: $($p.ExitCode)" }
+          function Run-Limited($file, $arguments, $seconds, $name) {
+            $proc = Start-Process $file -ArgumentList $arguments -PassThru
+            $null = $proc.Handle
+            if (-not $proc.WaitForExit($seconds * 1000)) {
+              $proc.Kill($true)
+              Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40
+              throw "$name zaman aşımı"
+            }
+            if ($proc.ExitCode -ne 0) {
+              Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40
+              throw "$name çıkış kodu: $($proc.ExitCode)"
+            }
+          }
+          Run-Limited $setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$app`"", "/LOG=`"$root\kurulum.log`"") 300 'Kurulum'
+          Get-Content "$root\kurulum.log" | Select-Object -Last 8
           $kok = @(Get-ChildItem $app -Filter *.dll | ForEach-Object Name)
           if (($kok -join ',') -ne 'EOkulFotoStudio.dll') { throw "Kökte beklenmeyen DLL: $($kok -join ', ')" }
           $e = Start-Process (Join-Path $app 'EOkulFotoStudio.exe') -ArgumentList '--smoke', '--data', "`"$data`"" -PassThru
@@ -348,9 +361,8 @@ jobs:
           if (-not ($logs | Select-String -SimpleMatch 'Duman testi: pencere çizildi' -Encoding utf8)) { throw 'Kurulu program pencere çizmedi' }
           $uninstaller = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
           if (-not $uninstaller) { throw 'Kaldırıcı yok' }
-          $u = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
-          if ($u.ExitCode -ne 0) { throw "Kaldırma çıkış kodu: $($u.ExitCode)" }
-          Start-Sleep -Seconds 3
+          Run-Limited $uninstaller.FullName @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') 120 'Kaldırma'
+          Start-Sleep -Seconds 5
           if (Test-Path (Join-Path $app 'EOkulFotoStudio.exe')) { throw 'Kaldırma sonrası exe duruyor' }
 
       - uses: actions/upload-artifact@v7
