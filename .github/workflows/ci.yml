@@ -8,6 +8,11 @@ on:
   pull_request:
     paths-ignore: ['**/*.md']
   workflow_dispatch:
+    inputs:
+      surum:
+        description: 'Yayımlanacak sürüm (ör. 1.0.0). Boş bırakılırsa yalnız derlenir ve sınanır; yayın yapılmaz. Yalnız main dalından çalıştırın.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -308,10 +313,12 @@ jobs:
 
       - name: Sürümü belirle
         shell: pwsh
+        env:
+          SURUM_GIRDISI: ${{ github.event.inputs.surum }}
         run: |
-          $tag = $env:GITHUB_REF -like 'refs/tags/v*'
-          $version = if ($tag) { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
-          if ($tag -and $version -notmatch '^\d+\.\d+\.\d+$') { throw "Etiket v1.2.3 biçiminde olmalı: $env:GITHUB_REF_NAME" }
+          $requested = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { $env:SURUM_GIRDISI }
+          $version = if ($requested) { $requested } else { '0.0.0' }
+          if ($requested -and $version -notmatch '^\d+\.\d+\.\d+$') { throw "Sürüm 1.2.3 biçiminde olmalı: $requested" }
           "SURUM=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Inno Setup ile kurulum dosyasını üret
@@ -371,10 +378,11 @@ jobs:
           path: kurulum
           retention-days: 30
 
-  # Yalnız v1.2.3 gibi bir etiket itildiğinde: kurulum dosyası ve SHA-256 özeti GitHub Release olarak yayımlanır.
+  # v1.2.3 etiketi itildiğinde ya da main dalında "Run workflow" ile sürüm yazıldığında: kurulum dosyası ve SHA-256
+  # özeti GitHub Release olarak yayımlanır (etiket yoksa oluşturulur).
   yayin:
     needs: kurulum
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.surum != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -388,7 +396,9 @@ jobs:
       - name: Release oluştur
         env:
           GH_TOKEN: ${{ github.token }}
+          SURUM_GIRDISI: ${{ github.event.inputs.surum }}
         run: |
-          gh release create "$GITHUB_REF_NAME" kurulum/* --repo "$GITHUB_REPOSITORY" --title "E-Okul Foto Studio ${GITHUB_REF_NAME#v}" --notes "Windows 11 (x64) için kurulum dosyası. Önce .NET 10 Masaüstü Çalışma Zamanı (x64) kurulu olmalıdır: https://dotnet.microsoft.com/download/dotnet/10.0
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="v$SURUM_GIRDISI"; fi
+          gh release create "$TAG" kurulum/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "E-Okul Foto Studio ${TAG#v}" --notes "Windows 11 (x64) için kurulum dosyası. Önce .NET 10 Masaüstü Çalışma Zamanı (x64) kurulu olmalıdır: https://dotnet.microsoft.com/download/dotnet/10.0
 
           Kurulum imzasızdır; Windows SmartScreen uyarı verebilir. Bütünlüğü SHA256.txt ile doğrulayabilirsiniz: PowerShell'de Get-FileHash <dosya>."
