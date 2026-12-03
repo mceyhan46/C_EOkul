@@ -47,11 +47,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// .NET 10 Masaüstü Çalışma Zamanı (x64) kayıtta "10.x.y" adlı bir değer olarak bulunur.
+// .NET 10 Masaüstü Çalışma Zamanı (x64): resmî kurulum kayda "10.x.y" adlı değer yazar; dotnet-install gibi
+// kayıt yazmayan yollarla gelenler için paylaşılan çalışma zamanı klasörüne de bakılır.
 function DesktopRuntimeInstalled: Boolean;
 var
   Names: TArrayOfString;
   I: Integer;
+  Found: TFindRec;
 begin
   Result := False;
   if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names) then
@@ -61,6 +63,12 @@ begin
         Result := True;
         Exit;
       end;
+
+  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\10.*'), Found) then
+  begin
+    Result := True;
+    FindClose(Found);
+  end;
 end;
 
 function InitializeSetup: Boolean;
@@ -68,7 +76,8 @@ var
   ErrorCode: Integer;
 begin
   Result := True;
-  if not DesktopRuntimeInstalled then
+  // Sessiz kurulumda soru sorulmaz; çalışma zamanı sonradan da kurulabilir.
+  if not WizardSilent and not DesktopRuntimeInstalled then
   begin
     if MsgBox('Program için .NET 10 Masaüstü Çalışma Zamanı (x64) gerekir ve bu bilgisayarda bulunamadı.' + #13#10#13#10 +
               'Önce indirme sayfasını açmak ister misiniz? (Hayır: yine de kur, çalışma zamanını sonra yüklersiniz.)',
