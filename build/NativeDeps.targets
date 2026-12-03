@@ -1,0 +1,36 @@
+<Project>
+  <!-- Çalıştırılabilir projelerin yanında duran dosyalar: modeller, OpenCV ve Visual C++ DLL'leri. -->
+  <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)..\models\*.onnx;$(MSBuildThisFileDirectory)..\models\models.json"
+             Link="models\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="$(MSBuildThisFileDirectory)..\redist\x64\*.dll" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <VcDosyasi Include="msvcp140.dll;msvcp140_1.dll;vcruntime140.dll;vcruntime140_1.dll" />
+    <!-- Yalnız kullanılan modüllerle derlenen OpenCV (scripts/opencv-derle.ps1). -->
+    <Content Include="$(MSBuildThisFileDirectory)..\native\win-x64\OpenCvSharpExtern.dll" Link="OpenCvSharpExtern.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <ModelDosyasi Include="birefnet_lite_matting_1024.onnx;face_detection_yunet_2026may.onnx;face_landmarks_v2.onnx" />
+  </ItemGroup>
+  <Target Name="ModelDosyalariniDenetle" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)..\models\%(ModelDosyasi.Identity)')"
+           Text="Eksik: models\%(ModelDosyasi.Identity). Önce scripts\indir-modeller.ps1 çalıştırın (yüz noktası modeli için README)." />
+  </Target>
+  <Target Name="VcDosyalariniDenetle" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)..\redist\x64\%(VcDosyasi.Identity)')"
+           Text="Eksik: redist\x64\%(VcDosyasi.Identity). Önce scripts\vc-dosyalari.ps1 çalıştırın." />
+  </Target>
+  <Target Name="OpenCvDosyasiniDenetle" BeforeTargets="PrepareForBuild;PrepareForPublish">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)..\native\win-x64\OpenCvSharpExtern.dll')"
+           Text="Eksik: native\win-x64\OpenCvSharpExtern.dll. Önce scripts\opencv-derle.ps1 çalıştırın." />
+  </Target>
+  <!-- ONNX Runtime paketinin .lib dosyaları yalnız C++ derlemesi içindir. -->
+  <Target Name="LibDosyalariniSil" AfterTargets="Publish">
+    <ItemGroup>
+      <YayimLib Include="$(PublishDir)*.lib" />
+    </ItemGroup>
+    <Delete Files="@(YayimLib)" />
+  </Target>
+</Project>

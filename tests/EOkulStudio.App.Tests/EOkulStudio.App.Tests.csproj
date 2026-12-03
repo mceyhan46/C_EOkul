@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ekranların davranışı ve çizimi (yalnız Windows). Örnek görsel kamu malıdır. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>..\..\src\EOkulStudio.App\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EOkulStudio.App\EOkulStudio.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\EOkulStudio.Imaging.Tests\samples\astronaut.png" Link="samples\astronaut.png"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="..\..\build\NativeDeps.targets" />
+</Project>

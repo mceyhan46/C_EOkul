@@ -1,0 +1,23 @@
+[
+  {
+    "file": "birefnet_lite_matting_1024.onnx",
+    "sha256": "b1e551d73404a06ce33eff5a48a22ee76cee0e1fbf2c2a9ebbcda614020781ab",
+    "license": "MIT",
+    "source": "ZhengPeng7/BiRefNet_lite-matting (Hugging Face, MIT, surum 99c33412e3f58e1f33187abdc8c435c645243690, saç teli/matting icin egitilmis); scripts/birefnet-donustur.py ile 1024 girisli ONNX'e cevrilir",
+    "script": "scripts/birefnet-donustur.py (Python 3.13; paketler scripts/birefnet-gereksinimler.txt)"
+  },
+  {
+    "file": "face_detection_yunet_2026may.onnx",
+    "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx",
+    "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",
+    "license": "MIT",
+    "source": "opencv/opencv_zoo (resmi); 2023mar ile ayni agirliklar, her giris boyutunu kabul eder"
+  },
+  {
+    "file": "face_landmarks_v2.onnx",
+    "sha256": "050a905c2f4dfadc8bc6783eabe72dc342caaeba6ec3d3d39b3f2e926a26adc7",
+    "license": "Apache-2.0",
+    "source": "Google MediaPipe Face Landmarker resmi paketi (Face Mesh V2); scripts/yuz-noktasi-donustur.py ile ONNX'e cevrilir",
+    "script": "scripts/yuz-noktasi-donustur.py (Python 3.12; paketler scripts/yuz-noktasi-gereksinimler.txt)"
+  }
+]

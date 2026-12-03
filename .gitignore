@@ -5,3 +5,5 @@ out/
 *.user
 *.onnx
 publish/
+redist/
+native/

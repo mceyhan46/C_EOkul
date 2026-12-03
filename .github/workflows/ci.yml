@@ -1,0 +1,394 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore: ['**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # MediaPipe yüz noktası modeli resmî paketten ONNX'e çevrilir (Python yalnız derlemede gerekir).
+  yuz-noktasi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Modeli çevir ve TensorFlow Lite ile karşılaştır
+        run: |
+          python -m pip install --quiet -r scripts/yuz-noktasi-gereksinimler.txt
+          python scripts/yuz-noktasi-donustur.py cikti/face_landmarks_v2.onnx
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yuz-noktasi-modeli
+          path: cikti/face_landmarks_v2.onnx
+          retention-days: 14
+
+  # BiRefNet lite resmî ağırlıklardan ONNX'e çevrilir. Çevirici değişmedikçe önbellekten gelir.
+  arka-plan-modeli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        id: onbellek
+        with:
+          path: cikti/birefnet_lite_matting_1024.onnx
+          key: birefnet-${{ hashFiles('scripts/birefnet-donustur.py', 'scripts/birefnet-gereksinimler.txt') }}
+
+      - uses: actions/setup-python@v7
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.13'
+
+      - name: Modeli çevir ve PyTorch ile karşılaştır
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --quiet -r scripts/birefnet-gereksinimler.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          python scripts/birefnet-donustur.py cikti/birefnet_lite_matting_1024.onnx
+
+      # Yanlış dosya önbelleğe ve sonraki işlere geçmesin diye özet burada da denetlenir.
+      - name: Model özetini denetle
+        run: |
+          beklenen=$(jq -r '.[] | select(.file == "birefnet_lite_matting_1024.onnx") | .sha256' models/models.json)
+          echo "$beklenen  cikti/birefnet_lite_matting_1024.onnx" | sha256sum --check
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arka-plan-modeli
+          path: cikti/birefnet_lite_matting_1024.onnx
+          compression-level: 0
+          retention-days: 14
+
+  # OpenCV yalnız kullanılan modüllerle derlenir. Ayarlar değişmedikçe önbellekten gelir.
+  opencv:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        id: onbellek
+        with:
+          path: native/win-x64
+          key: opencv-${{ runner.os }}-${{ hashFiles('scripts/opencv-derle.ps1', 'build/opencv-secenekler.cmake') }}
+
+      - name: Derle
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command nasm -ErrorAction SilentlyContinue)) {
+            choco install nasm -y --no-progress
+            $env:PATH += ';C:\Program Files\NASM'
+          }
+          nasm -v
+          ./scripts/opencv-derle.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opencv-yerel
+          path: native/win-x64
+          retention-days: 14
+
+  windows:
+    needs: [yuz-noktasi, arka-plan-modeli, opencv]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: yuz-noktasi-modeli
+          path: models
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: arka-plan-modeli
+          path: models
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: opencv-yerel
+          path: native/win-x64
+
+      - name: Modelleri indir ve doğrula
+        shell: pwsh
+        run: ./scripts/indir-modeller.ps1
+
+      - name: Visual C++ dosyalarını hazırla
+        shell: pwsh
+        run: ./scripts/vc-dosyalari.ps1
+
+      - name: Derle (x64)
+        run: dotnet build EOkulStudio.sln -c Release -p:Platform=x64
+
+      - name: Testler
+        env:
+          EOKUL_SCREENSHOTS: ${{ github.workspace }}/publish/ekranlar
+        run: >
+          dotnet test --solution EOkulStudio.sln -c Release -p:Platform=x64 --no-build
+          --results-directory ${{ github.workspace }}/publish/test-sonuclari
+          --coverage --coverage-output-format cobertura --output Detailed
+
+      # Görüntüler yalnız kamu malı örnekten üretilir. Test kalsa da incelenebilsin diye her durumda yazılır.
+      - name: Ekran görüntülerini günlüğe yaz
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $files = Get-ChildItem publish/ekranlar -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name
+          if (-not $files) { 'Ekran görüntüsü yok'; exit 0 }
+          python -m pip install --quiet pillow==12.3.0
+          python scripts/gorsel-dok.py 1500 $files.FullName
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ekran-goruntuleri
+          path: publish/ekranlar
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Core kapsam eşiği
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          python scripts/kapsam-denetle.py publish/test-sonuclari EOkulStudio.Core 85
+          if ($LASTEXITCODE -ne 0) { throw 'Core kapsamı yetersiz' }
+          python scripts/kapsam-denetle.py publish/test-sonuclari EOkulStudio.Infrastructure 0
+          python scripts/kapsam-denetle.py publish/test-sonuclari EOkulStudio.Imaging 0
+          python scripts/kapsam-denetle.py publish/test-sonuclari EOkulFotoStudio 0
+
+      # Paket küçük kalsın diye .NET çalışma zamanı içine konmaz; DLL'ler exe'nin yanında ayrı dosyalardır.
+      - name: Yayımla
+        run: >
+          dotnet publish src/EOkulStudio.App/EOkulStudio.App.csproj -c Release -r win-x64 --self-contained false
+          -p:DebugType=none -o publish/uygulama
+
+      - name: Yerel DLL bağımlılıkları ve paket dökümü
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          python -m pip install --quiet pefile==2024.8.26
+          # Düzen: exe'nin yanında yalnız uygulama derlemesi, geri kalan DLL'ler dll\ klasöründe.
+          $kok = @(Get-ChildItem publish\uygulama -Filter *.dll | ForEach-Object Name)
+          if (($kok -join ',') -ne 'EOkulFotoStudio.dll') { throw "Kökte beklenmeyen DLL: $($kok -join ', ')" }
+          if (-not (Test-Path publish\uygulama\dll\onnxruntime.dll)) { throw 'dll\onnxruntime.dll yok' }
+          if (Test-Path publish\uygulama\EOkulFotoStudio.deps.json) { throw 'deps.json kaldırılmalıydı' }
+          python scripts/yerel-bagimliliklar.py publish/uygulama
+          if ($LASTEXITCODE -ne 0) { throw 'Eksik Visual C++ DLL var' }
+          python scripts/boyut-dokumu.py publish/uygulama 40
+
+      - name: Paketi Türkçe karakterli klasörden çalıştır (duman testi)
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $root = Join-Path $env:RUNNER_TEMP 'Okul İşleri çğşöü'
+          $app = Join-Path $root 'Program'
+          $data = Join-Path $root 'Veri'
+          New-Item -ItemType Directory -Force $app | Out-Null
+          Copy-Item publish\uygulama\* $app -Recurse -Force
+          $p = Start-Process -FilePath (Join-Path $app 'EOkulFotoStudio.exe') -ArgumentList '--smoke', '--data', "`"$data`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Zaman aşımı' }
+          $logs = Get-ChildItem (Join-Path $data 'logs') -Filter *.log -ErrorAction SilentlyContinue
+          if ($logs) { $logs | ForEach-Object { Get-Content $_ -Encoding utf8 } }
+          if ($p.ExitCode -ne 0) { throw "Çıkış kodu: $($p.ExitCode)" }
+          foreach ($expected in 'Yerel kütüphaneler: ', 'Modeller yüklendi', 'Duman testi: pencere çizildi') {
+            if (-not ($logs | Select-String -SimpleMatch $expected -Encoding utf8)) { throw "Günlükte yok: $expected" }
+          }
+          $files = Get-ChildItem publish\uygulama -Recurse -File
+          $mb = ($files | Measure-Object Length -Sum).Sum / 1MB
+          'Paket: {0} dosya, {1:N1} MB' -f $files.Count, $mb | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: İşlemci bilgisi
+        shell: pwsh
+        run: Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
+
+      - name: Komut satırı aracını yayımla
+        run: >
+          dotnet publish src/EOkulStudio.Cli/EOkulStudio.Cli.csproj -c Release -r win-x64 --self-contained false
+          -p:DebugType=none -o publish/komut-satiri
+
+      - name: Örnek klasörü işle (Türkçe yollar; kaynaklar değişmemeli)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          python -m pip install --quiet pillow==12.3.0
+          $root = Join-Path $env:RUNNER_TEMP 'Örnek İşleri çğşöü'
+          python scripts/ornek-uret.py $root
+          if ($LASTEXITCODE -ne 0) { throw 'Örnek üretilemedi' }
+          function Get-Sources {
+            Get-ChildItem $root -Recurse -File -Force | Where-Object FullName -notmatch '\\E_Okul\\' |
+              Sort-Object FullName |
+              ForEach-Object { "$($_.FullName)|$((Get-FileHash -LiteralPath $_.FullName).Hash)|$($_.LastWriteTimeUtc.Ticks)" }
+          }
+          $before = Get-Sources
+          # İlk işlemede arka plana dokunulmaz.
+          $out = & publish/komut-satiri/eokul-cli.exe $root
+          $code = $LASTEXITCODE
+          $out
+          # İki yüz, yüzsüz ve bozuk örnek bilerek başarısızdır.
+          if ($code -ne 1) { throw "Beklenen çıkış kodu 1, gelen $code" }
+          if (-not ($out | Select-String -SimpleMatch 'Başarısız: 3 ')) { throw 'Başarısız sayısı 3 olmalı' }
+          if (Compare-Object $before (Get-Sources)) { throw 'Kaynak dosyalar değişti' }
+          $again = & publish/komut-satiri/eokul-cli.exe $root
+          $again | Select-Object -Last 4
+          if (-not ($again | Select-String -SimpleMatch 'Atlanan: 7')) { throw 'İkinci çalıştırmada 7 fotoğraf atlanmalı' }
+          if (Compare-Object $before (Get-Sources)) { throw 'Kaynak dosyalar değişti' }
+          function Get-Outputs {
+            Get-ChildItem $root -Recurse -File -Filter *.jpg | Where-Object FullName -match '\\E_Okul\\' | Sort-Object Name
+          }
+          $kept = Join-Path $env:RUNNER_TEMP 'asil-ciktilar'
+          New-Item -ItemType Directory -Force $kept | Out-Null
+          Get-Outputs | ForEach-Object { Copy-Item -LiteralPath $_.FullName (Join-Path $kept "asil-$($_.Name)") -Force }
+          # İstenince arka plan temizlenir; karşılaştırma görselleri yalnız bu seçenekle üretilir.
+          $cleaned = & publish/komut-satiri/eokul-cli.exe $root --var-olan uzerine-yaz --arka-plan-temizle --karsilastirma publish/karsilastirma
+          $cleaned | Select-Object -Last 6
+          if (-not ($cleaned | Select-String -SimpleMatch 'Başarısız: 3 ')) { throw 'Temizlemede başarısız sayısı 3 olmalı' }
+          if (Compare-Object $before (Get-Sources)) { throw 'Kaynak dosyalar değişti' }
+          $outputs = Get-Outputs
+          $outputs | Format-Table Name, Length
+          python scripts/gorsel-dok.py 0 (Get-ChildItem $kept -Filter *.jpg).FullName
+          python scripts/gorsel-dok.py 0 $outputs.FullName
+          python scripts/gorsel-dok.py 1500 (Get-ChildItem publish/karsilastirma -Filter *.jpg).FullName
+          exit 0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eokul-foto-komut-satiri
+          path: publish/komut-satiri
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ornek-karsilastirma-gorselleri
+          path: publish/karsilastirma
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eokul-foto-studio
+          path: publish/uygulama
+          retention-days: 14
+
+  # Kurulum dosyası (Inno Setup): paketten üretilir, sessiz kurulup açılış testinden geçirilir ve kaldırılır.
+  kurulum:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: eokul-foto-studio
+          path: publish/uygulama
+
+      - name: Sürümü belirle
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF -like 'refs/tags/v*'
+          $version = if ($tag) { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          if ($tag -and $version -notmatch '^\d+\.\d+\.\d+$') { throw "Etiket v1.2.3 biçiminde olmalı: $env:GITHUB_REF_NAME" }
+          "SURUM=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Inno Setup ile kurulum dosyasını üret
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup kurulamadı' } }
+          & $iscc "/DAppVersion=$env:SURUM" installer\EOkulFotoStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC çıkış kodu: $LASTEXITCODE" }
+          $setup = Get-ChildItem kurulum -Filter *.exe
+          if ($setup.Count -ne 1) { throw 'Tek kurulum dosyası bekleniyordu' }
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Out-File -Encoding ascii (Join-Path kurulum 'SHA256.txt')
+          'Kurulum: {0}, {1:N1} MB, sha256 {2}' -f $setup.Name, ($setup.Length / 1MB), $hash | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Sessiz kur, aç, kaldır (Türkçe karakterli klasör)
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $setup = (Get-ChildItem kurulum -Filter *.exe).FullName
+          $root = Join-Path $env:RUNNER_TEMP 'Okul İşleri çğşöü'
+          $app = Join-Path $root 'Program'
+          $data = Join-Path $root 'Veri'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          function Run-Limited($file, $arguments, $seconds, $name) {
+            $proc = Start-Process $file -ArgumentList $arguments -PassThru
+            $null = $proc.Handle
+            if (-not $proc.WaitForExit($seconds * 1000)) {
+              $proc.Kill($true)
+              Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40
+              throw "$name zaman aşımı"
+            }
+            if ($proc.ExitCode -ne 0) {
+              Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40
+              throw "$name çıkış kodu: $($proc.ExitCode)"
+            }
+          }
+          Run-Limited $setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$app`"", "/LOG=`"$root\kurulum.log`"") 300 'Kurulum'
+          Get-Content "$root\kurulum.log" | Select-Object -Last 8
+          $kok = @(Get-ChildItem $app -Filter *.dll | ForEach-Object Name)
+          if (($kok -join ',') -ne 'EOkulFotoStudio.dll') { throw "Kökte beklenmeyen DLL: $($kok -join ', ')" }
+          $e = Start-Process (Join-Path $app 'EOkulFotoStudio.exe') -ArgumentList '--smoke', '--data', "`"$data`"" -PassThru
+          $null = $e.Handle
+          if (-not $e.WaitForExit(120000)) { $e.Kill(); throw 'Açılış zaman aşımı' }
+          if ($e.ExitCode -ne 0) { throw "Kurulu program çıkış kodu: $($e.ExitCode)" }
+          $logs = Get-ChildItem (Join-Path $data 'logs') -Filter *.log
+          if (-not ($logs | Select-String -SimpleMatch 'Duman testi: pencere çizildi' -Encoding utf8)) { throw 'Kurulu program pencere çizmedi' }
+          $uninstaller = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Kaldırıcı yok' }
+          Run-Limited $uninstaller.FullName @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') 120 'Kaldırma'
+          Start-Sleep -Seconds 5
+          if (Test-Path (Join-Path $app 'EOkulFotoStudio.exe')) { throw 'Kaldırma sonrası exe duruyor' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eokul-foto-studio-kurulum
+          path: kurulum
+          retention-days: 30
+
+  # Yalnız v1.2.3 gibi bir etiket itildiğinde: kurulum dosyası ve SHA-256 özeti GitHub Release olarak yayımlanır.
+  yayin:
+    needs: kurulum
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: eokul-foto-studio-kurulum
+          path: kurulum
+
+      - name: Release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" kurulum/* --repo "$GITHUB_REPOSITORY" --title "E-Okul Foto Studio ${GITHUB_REF_NAME#v}" --notes "Windows 11 (x64) için kurulum dosyası. Önce .NET 10 Masaüstü Çalışma Zamanı (x64) kurulu olmalıdır: https://dotnet.microsoft.com/download/dotnet/10.0
+
+          Kurulum imzasızdır; Windows SmartScreen uyarı verebilir. Bütünlüğü SHA256.txt ile doğrulayabilirsiniz: PowerShell'de Get-FileHash <dosya>."
