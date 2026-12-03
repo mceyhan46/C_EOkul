@@ -32,6 +32,7 @@ public static class YuNetDecoder
         var found = new List<DetectedFace>();
         foreach (var level in levels)
         {
+            if (level.Stride <= 0) throw new InvalidDataException("Yüz bulucunun adım değeri geçersiz.");
             int columns = width / level.Stride, rows = height / level.Stride, cells = columns * rows;
             if (level.Class.Length != cells || level.Objectness.Length != cells ||
                 level.Boxes.Length != 4 * cells || level.Points.Length != 2 * PointCount * cells)

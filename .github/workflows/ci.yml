@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: ['**']
+    tags: ['v*']
     paths-ignore: ['**/*.md']
   pull_request:
     paths-ignore: ['**/*.md']
@@ -291,3 +292,91 @@ jobs:
           name: eokul-foto-studio
           path: publish/uygulama
           retention-days: 14
+
+  # Kurulum dosyası (Inno Setup): paketten üretilir, sessiz kurulup açılış testinden geçirilir ve kaldırılır.
+  kurulum:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: eokul-foto-studio
+          path: publish/uygulama
+
+      - name: Sürümü belirle
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF -like 'refs/tags/v*'
+          $version = if ($tag) { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          if ($tag -and $version -notmatch '^\d+\.\d+\.\d+$') { throw "Etiket v1.2.3 biçiminde olmalı: $env:GITHUB_REF_NAME" }
+          "SURUM=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Inno Setup ile kurulum dosyasını üret
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup kurulamadı' } }
+          & $iscc "/DAppVersion=$env:SURUM" installer\EOkulFotoStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC çıkış kodu: $LASTEXITCODE" }
+          $setup = Get-ChildItem kurulum -Filter *.exe
+          if ($setup.Count -ne 1) { throw 'Tek kurulum dosyası bekleniyordu' }
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Out-File -Encoding ascii (Join-Path kurulum 'SHA256.txt')
+          'Kurulum: {0}, {1:N1} MB, sha256 {2}' -f $setup.Name, ($setup.Length / 1MB), $hash | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Sessiz kur, aç, kaldır (Türkçe karakterli klasör)
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $setup = (Get-ChildItem kurulum -Filter *.exe).FullName
+          $root = Join-Path $env:RUNNER_TEMP 'Okul İşleri çğşöü'
+          $app = Join-Path $root 'Program'
+          $data = Join-Path $root 'Veri'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$app`"", "/LOG=`"$root\kurulum.log`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$root\kurulum.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Kurulum çıkış kodu: $($p.ExitCode)" }
+          $kok = @(Get-ChildItem $app -Filter *.dll | ForEach-Object Name)
+          if (($kok -join ',') -ne 'EOkulFotoStudio.dll') { throw "Kökte beklenmeyen DLL: $($kok -join ', ')" }
+          $e = Start-Process (Join-Path $app 'EOkulFotoStudio.exe') -ArgumentList '--smoke', '--data', "`"$data`"" -PassThru
+          $null = $e.Handle
+          if (-not $e.WaitForExit(120000)) { $e.Kill(); throw 'Açılış zaman aşımı' }
+          if ($e.ExitCode -ne 0) { throw "Kurulu program çıkış kodu: $($e.ExitCode)" }
+          $logs = Get-ChildItem (Join-Path $data 'logs') -Filter *.log
+          if (-not ($logs | Select-String -SimpleMatch 'Duman testi: pencere çizildi' -Encoding utf8)) { throw 'Kurulu program pencere çizmedi' }
+          $uninstaller = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Kaldırıcı yok' }
+          $u = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          if ($u.ExitCode -ne 0) { throw "Kaldırma çıkış kodu: $($u.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (Test-Path (Join-Path $app 'EOkulFotoStudio.exe')) { throw 'Kaldırma sonrası exe duruyor' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eokul-foto-studio-kurulum
+          path: kurulum
+          retention-days: 30
+
+  # Yalnız v1.2.3 gibi bir etiket itildiğinde: kurulum dosyası ve SHA-256 özeti GitHub Release olarak yayımlanır.
+  yayin:
+    needs: kurulum
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: eokul-foto-studio-kurulum
+          path: kurulum
+
+      - name: Release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" kurulum/* --repo "$GITHUB_REPOSITORY" --title "E-Okul Foto Studio ${GITHUB_REF_NAME#v}" --notes "Windows 11 (x64) için kurulum dosyası. Önce .NET 10 Masaüstü Çalışma Zamanı (x64) kurulu olmalıdır: https://dotnet.microsoft.com/download/dotnet/10.0
+
+          Kurulum imzasızdır; Windows SmartScreen uyarı verebilir. Bütünlüğü SHA256.txt ile doğrulayabilirsiniz: PowerShell'de Get-FileHash <dosya>."

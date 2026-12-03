@@ -36,8 +36,8 @@ public static class Unsharp
     /// <summary>Görüntüyü yerinde keskinleştirir.</summary>
     public static void Apply(Span<byte> bgr, int width, int height, double amount)
     {
-        var y = Luma(bgr, width, height);
         if (!(amount > 0.01)) return;
+        var y = Luma(bgr, width, height);
         var blurred = Gauss(y, width, height, Sigma);
         for (var i = 0; i < y.Length; i++)
         {

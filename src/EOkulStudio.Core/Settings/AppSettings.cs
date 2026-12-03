@@ -31,7 +31,8 @@ public sealed record AppSettings
             ExistingOutput = Enum.IsDefined(ExistingOutput) ? ExistingOutput : ExistingOutputPolicy.Skip,
             JpegQuality = Math.Clamp(JpegQuality, 70, 100),
             MaxFileSizeKb = maxKb,
-            MinFileSizeKb = Math.Clamp(MinFileSizeKb, 0, Math.Min(500, maxKb)),
+            // Alt sınır üst sınırdan en az 1 KB küçük kalır: MinBytes'taki pay yüzünden eşit değerler hiçbir dosyaya uymaz.
+            MinFileSizeKb = Math.Clamp(MinFileSizeKb, 0, Math.Min(500, maxKb - 1)),
             Crop = (Crop ?? new CropRules()).Normalized(),
             MattingModel = string.IsNullOrWhiteSpace(MattingModel) ? DefaultMattingModel : MattingModel,
             RecentFolders = (RecentFolders ?? [])

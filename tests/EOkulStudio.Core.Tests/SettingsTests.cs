@@ -1,3 +1,4 @@
+using EOkulStudio.Core.Processing;
 using EOkulStudio.Core.Cropping;
 using EOkulStudio.Core.Files;
 using EOkulStudio.Core.Settings;
@@ -17,6 +18,14 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Equal_size_limits_still_leave_room_for_a_file()
+    {
+        var options = PipelineOptions.From(new AppSettings { MinFileSizeKb = 150, MaxFileSizeKb = 150 });
+
+        options.MinBytes.Should().BeLessThan(options.MaxBytes);
+    }
+
+    [Fact]
     public void Out_of_range_values_are_corrected()
     {
         var settings = new AppSettings
@@ -32,7 +41,7 @@ public class SettingsTests
 
         settings.JpegQuality.Should().Be(70);
         settings.MaxFileSizeKb.Should().Be(5);
-        settings.MinFileSizeKb.Should().Be(5);
+        settings.MinFileSizeKb.Should().Be(4); // üst sınırdan en az 1 KB küçük
         settings.ExistingOutput.Should().Be(ExistingOutputPolicy.Skip);
         settings.MattingModel.Should().Be(AppSettings.DefaultMattingModel);
         settings.Crop.Should().Be(new CropRules());
