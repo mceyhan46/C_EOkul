@@ -15,9 +15,6 @@ internal sealed class Matte : IDisposable
     /// <summary>Aynı boyutta 0..1 maske, CV_32FC1.</summary>
     public required Mat Alpha { get; init; }
 
-    /// <summary>Maskeden ölçülen saç tepesi (kaynak koordinatı).</summary>
-    public PointD? HeadTop { get; init; }
-
     public double ScaleX => (double)Image.Width / Region.Width;
     public double ScaleY => (double)Image.Height / Region.Height;
 
@@ -66,21 +63,16 @@ internal static class Matting
             Clamp(alpha);
 
             alpha.GetArray(out float[] values);
+            // Kişiye bağlı bölge düşük eşikle bulunur: saç telleri kesin kişi pikseline bağlıdır ama kendileri
+            // yarı saydamdır. Bölgenin dışındaki parçalar (arkadaki insanlar, eşyalar) silinir.
             var person = MatteAnalysis.FindPerson(
-                values, alpha.Width, alpha.Height, ToWork(face.Box.Center), faceBox.Width, face.RollDegrees);
-            if (person is null) return null;
-
-            // Baş tepesi kesin kişi bölgesinden ölçülür; silme maskesi ise tellerin bağlı olduğu yumuşak bölgedir.
-            var connected = MatteAnalysis.FindPerson(
                 values, alpha.Width, alpha.Height, ToWork(face.Box.Center), faceBox.Width, face.RollDegrees,
-                MatteAnalysis.SoftThreshold) ?? person;
-            RemoveOtherRegions(alpha, connected.Mask, Math.Max(3, (int)(ReachRadius * faceBox.Width)));
+                MatteAnalysis.SoftThreshold);
+            if (person is null) return null;
+            RemoveOtherRegions(alpha, person.Mask, Math.Max(3, (int)(ReachRadius * faceBox.Width)));
 
-            PointD? headTop = person.HeadTop is { } top
-                ? new PointD(top.X / scaleX + region.X, top.Y / scaleY + region.Y)
-                : null;
             keep = true;
-            return new Matte { Region = region, Image = image, Alpha = alpha, HeadTop = headTop };
+            return new Matte { Region = region, Image = image, Alpha = alpha };
         }
         finally
         {

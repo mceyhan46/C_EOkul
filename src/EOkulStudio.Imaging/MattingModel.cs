@@ -14,6 +14,25 @@ public interface IMattingModel : IDisposable
     Mat Predict(Mat bgr, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Modeli ilk kullanıma kadar yüklemez: arka plan temizlenmedikçe 90 MB'lık model okunmaz, doğrulanmaz ve
+/// oturumu kurulmaz (kurulum birkaç saniye sürer).
+/// </summary>
+public sealed class LazyMattingModel(string id, Func<IMattingModel> create) : IMattingModel
+{
+    private readonly Lazy<IMattingModel> _model = new(create, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public string Id { get; } = id;
+
+    public Mat Predict(Mat bgr, CancellationToken cancellationToken = default) =>
+        _model.Value.Predict(bgr, cancellationToken);
+
+    public void Dispose()
+    {
+        if (_model.IsValueCreated) _model.Value.Dispose();
+    }
+}
+
 /// <summary>BiRefNet lite (MIT), ONNX Runtime ile işlemcide.</summary>
 /// <remarks>
 /// 1024 girişte bir çalıştırma yaklaşık 2 GB bellek ister; bu yüzden çalıştırmalar sıraya alınır ve her biri bütün

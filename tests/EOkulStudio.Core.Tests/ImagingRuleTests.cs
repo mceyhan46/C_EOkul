@@ -363,17 +363,14 @@ public class RoiPlannerTests
     }
 
     [Fact]
-    public void Tight_region_reaches_the_top_limit_and_stays_inside_the_image()
+    public void Tight_region_stays_inside_the_image()
     {
         var crop = new RotatedCrop(1000, 800, 500, 643, 0);
 
-        var roomy = RoiPlanner.Tight(crop, 3000, 3000, topLimit: 300);
+        var clipped = RoiPlanner.Tight(crop, 1100, 900);
 
-        roomy.Y.Should().Be(300);
-        roomy.Height.Should().BeGreaterThan(RoiPlanner.Tight(crop, 3000, 3000).Height);
-        var clipped = RoiPlanner.Tight(crop, 1100, 900, topLimit: -50);
         clipped.X.Should().BeGreaterThanOrEqualTo(0);
-        clipped.Y.Should().Be(0);
+        clipped.Y.Should().BeGreaterThanOrEqualTo(0);
         clipped.Right.Should().BeLessThanOrEqualTo(1100);
         clipped.Bottom.Should().BeLessThanOrEqualTo(900);
     }

@@ -4,6 +4,15 @@ Dal: `asama-3-paket` · Son geçen derleme: [CI](https://github.com/mceyhan46/C_
 
 Arka plan modeli BiRefNet lite oldu, paket küçüldü. Sınamalar GitHub sunucularında (Windows Server) yapay ve kamu malı görsellerle yapıldı. **Windows 11'de ve gerçek öğrenci fotoğrafıyla tarafımdan denenmedi.**
 
+## Güncelleme 5 (04.12.2026): ilk işleme hızlandı — model yalnız temizlemede
+**Sorun (kullanıcı geri bildirimi, kurulu sürümde):** İlk işleme çok yavaştı. Neden: 1024'lük arka plan modeli, temizleme istenmese de her fotoğrafta çalışıyordu (yalnız saç tepesini ölçmek için; CI'da ~5 sn/fotoğraf, i3'te daha fazla) ve açılışta 90 MB'lık model okunup doğrulanıyordu.
+
+**Değişiklik:**
+- Kırpma yalnız yüzden planlanır (`CropPlanner`, saç payı kurallardan); model ilk işlemede **hiç çalışmaz**. Ölçülen saç tepesi kaldırıldı (`Matte.HeadTop`, `RoiPlanner.Tight` üst sınırı, `PlanFace`, `Refine` silindi).
+- Temizleme istenince model **tek geçişte**, kırpılacak alanın dar tam çözünürlüklü bölgesinde çalışır (eskiden 2–3 geçiş).
+- Arka plan modeli ilk kullanımda yüklenir (`LazyMattingModel`); açılışta yalnız modelin varlığı ve kimliği denetlenir, özet doğrulaması ilk kullanımda yapılır.
+- **Bedeli:** Çok yüksek saç/başörtüsü olan fotoğraflarda kırpma artık saçın gerçek tepesine göre değil yüz oranlarına göre yapılır; üst kenarda kesilme olabilir. Elle düzeltme ekranında çerçeve ayarlanabilir.
+
 ## Güncelleme 4 (01.12.2026): DLL'ler `dll` klasöründe
 Paket artık düzenli: exe'nin yanında yalnız `EOkulFotoStudio.dll` (uygulama), `dll\` klasöründe bütün yönetilen ve yerel DLL'ler (dil dosyaları `dll\tr`), `models\` klasöründe modeller. Program, DLL'leri ilk kullanımdan önce (`DllFolder`, modül başlatıcısı) bu klasörden bulur; klasör yoksa (geliştirme, testler) davranış değişmez. `deps.json` yayımda kaldırılır. CI (run 46735741974): 404/404 test, Türkçe karakterli klasörden duman testi geçti (yerel kütüphaneler, modeller, pencere), paket 54 dosya, 132,8 MB. Komut satırı aracı bu düzene geçirilmedi (düz kaldı). **Windows 11'de elle denenmedi.**
 

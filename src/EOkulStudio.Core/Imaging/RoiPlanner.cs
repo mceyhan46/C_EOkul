@@ -54,15 +54,12 @@ public static class RoiPlanner
     /// Arka plan modeline verilecek dar kare bölge: kırpma alanı ve küçük bir pay. Model bütün girişini bu alana
     /// harcar; bölge ne kadar darsa kırpılacak yer o kadar büyük (saç telleri o kadar ayrıntılı) işlenir.
     /// </summary>
-    /// <param name="topLimit">Bölgenin en az ulaşması gereken üst sınır (kaynak y'si): kırpma henüz saç tepesini
-    /// bilmiyorsa yüzün üstündeki boşluk için verilir.</param>
-    public static PixelRect Tight(RotatedCrop crop, int sourceWidth, int sourceHeight, double? topLimit = null)
+    public static PixelRect Tight(RotatedCrop crop, int sourceWidth, int sourceHeight)
     {
         var bounds = Bounds(crop, TightMargin);
-        var top = topLimit is { } limit ? Math.Min(bounds.Top, limit) : bounds.Top;
-        var side = Math.Max(bounds.Bottom - top, bounds.Width);
+        var side = Math.Max(bounds.Height, bounds.Width);
         var centerX = bounds.Left + bounds.Width / 2;
-        return Clip(new RectD(centerX - side / 2, top, side, side), sourceWidth, sourceHeight);
+        return Clip(new RectD(centerX - side / 2, bounds.Top, side, side), sourceWidth, sourceHeight);
     }
 
     /// <summary>Bölgenin modele verilmeden önce küçültüleceği oran (en çok 1).</summary>

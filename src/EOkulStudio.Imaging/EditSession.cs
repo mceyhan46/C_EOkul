@@ -21,14 +21,13 @@ internal sealed class EditSession : IEditSession
     /// <summary>Önizlemede yeniden kullanılacak maskenin en az çözünürlüğü (gerekenin oranı).</summary>
     private const double PreviewDetail = 0.7;
 
-    /// <summary>Programın kendi kırpması. Maske önce saç tepesini ölçen bölgededir; temizleme istenince bir kez
-    /// kırpılacak alanın dar bölgesinde yenilenir.</summary>
-    private sealed class Auto(FaceData face, Matte? matte, CropPlan plan)
+    /// <summary>Programın kendi kırpması. Maske, temizleme ilk istendiğinde bir kez çıkarılır.</summary>
+    private sealed class Auto(FaceData face, CropPlan plan)
     {
         public FaceData Face { get; } = face;
-        public Matte? Matte { get; set; } = matte;
         public CropPlan Plan { get; } = plan;
-        public bool Refined { get; set; }
+        public Matte? Matte { get; set; }
+        public bool MatteTried { get; set; }
     }
 
     private sealed record Cached(int Face, Matte Matte, Mat Composite) : IDisposable
@@ -83,8 +82,8 @@ internal sealed class EditSession : IEditSession
         if (!_auto.TryGetValue(face, out var auto))
         {
             var data = Measured(face, cancellationToken);
-            var (matte, plan) = _pipeline.PlanFace(_image, data, _rules, cancellationToken);
-            _auto[face] = auto = new Auto(data, matte, plan);
+            var plan = CropPlanner.Plan(data, null, _image.Width, _image.Height, _rules);
+            _auto[face] = auto = new Auto(data, plan);
         }
         return auto.Plan.Crop;
     }
@@ -160,14 +159,10 @@ internal sealed class EditSession : IEditSession
 
     private Matte? Cleaned(Auto auto, CancellationToken cancellationToken)
     {
-        if (!auto.Refined && auto.Matte is not null)
+        if (!auto.MatteTried)
         {
-            if (_pipeline.Refine(_image, auto.Face, auto.Matte, auto.Plan.Crop, cancellationToken) is { } refined)
-            {
-                auto.Matte.Dispose();
-                auto.Matte = refined;
-            }
-            auto.Refined = true;
+            auto.Matte = _pipeline.FindMatte(_image, auto.Face, auto.Plan.Crop, cancellationToken);
+            auto.MatteTried = true;
         }
         return auto.Matte;
     }

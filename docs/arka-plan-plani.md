@@ -91,7 +91,7 @@ Ekran kartı hızlandırması (DirectML) mimari değişikliğidir; bilgilerinize
 - Büyük boyutta: HR-matting elde tutulan koyu nesneyi (kask) daha çok korudu; InSPyReNet arka plandan soluk kalıntı bıraktı; lite kaskı sildi. Saç kenarı üçünde benzerdi.
 - HR-matting 2048×2048 ile eğitilmiş; 1024 eğitim boyutunun altındadır. 2048 bu makinede denenmedi.
 - 16 bit ağırlık işlemcide genellikle hız kazandırmaz; yalnız dosyayı küçültür. Güçlü bir ekran kartı varsa hesap değişir (ekran kartı desteği mimari değişikliğidir, onaysız eklenmez).
-- İlk işlemede de baş tepesini ölçmek için model çalıştığından, ağır bir model her fotoğrafı yavaşlatır.
+- (Eski sürümde) İlk işlemede de baş tepesini ölçmek için model çalıştığından ağır model her fotoğrafı yavaşlatıyordu; 02.12.2026'da kaldırıldı.
 
 **Sınır:** Tek kamu malı portre ve ondan üretilen iki yapay sahne (koyu giysi; düz duvar). Duvar sahnesi lite modelinin 1024 maskesiyle üretildiği için BiRefNet ailesi lehine olabilir. Başörtüsü, gerçek öğrenci fotoğrafı ve Windows denenmedi.
 
