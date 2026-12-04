@@ -62,7 +62,7 @@ public class CropParityTests
             var v = Vectors[i];
             var face = new RectD(v[0], v[1], v[2], v[3]);
             double? headTop = double.IsNaN(v[4]) ? null : v[4];
-            var rules = new CropRules { TopGap = v[6], BottomGap = v[7], LeftGap = v[8], RightGap = v[9] };
+            var rules = new CropRules { HairAllowance = 0.35, TopGap = v[6], BottomGap = v[7], LeftGap = v[8], RightGap = v[9] };
 
             var (box, _) = CropGeometry.ComputeBox(face, headTop, v[5], rules);
 

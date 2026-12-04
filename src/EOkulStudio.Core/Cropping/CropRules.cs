@@ -20,8 +20,11 @@ public sealed record CropRules
     public double LeftGap { get; init; } = 0.12;
     public double RightGap { get; init; } = 0.12;
 
-    /// <summary>Saç tepesi ölçülemezse yüz kutusunun üstüne eklenen pay (yüz birimi).</summary>
-    public double HairAllowance { get; init; } = 0.35;
+    /// <summary>
+    /// Saç tepesi ölçülmediğinde (varsayılan akış; ölçüm yalnız arka plan temizlemede yapılır) yüz kutusunun
+    /// üstüne eklenen pay (yüz birimi). Saç kesilmesin diye Android'deki 0.35'ten biraz cömerttir.
+    /// </summary>
+    public double HairAllowance { get; init; } = 0.43;
 
     /// <summary>Tahmini kullanımda baş üstü en az bu kadar yukarıda sayılır (yüz birimi).</summary>
     public double HairMin { get; init; } = 0.10;
